@@ -43,6 +43,10 @@
       });
 
       details.roads.forEach((road) => {
+        if (details.budapest) {
+          drawBudapestRoad(ctx, road);
+          return;
+        }
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
         ctx.strokeStyle = "rgba(0, 0, 0, 0.18)";
@@ -60,7 +64,11 @@
       });
 
       (details.buildings || []).forEach(([x, y, width, height, angle = 0], index) => {
-        drawBattleBuilding(ctx, x, y, width, height, angle, index);
+        if (details.budapest) {
+          drawBudapestBuilding(ctx, x, y, width, height, index);
+        } else {
+          drawBattleBuilding(ctx, x, y, width, height, angle, index);
+        }
       });
       (details.destructibles || []).forEach((item, index) => drawDestructibleObject(ctx, item, index));
       if (details.reichstag) {
@@ -70,10 +78,10 @@
       battleState.rivers.forEach((river) => {
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
-        ctx.strokeStyle = "rgba(38, 69, 48, 0.52)";
+        ctx.strokeStyle = preset.snow ? "rgba(180, 205, 211, 0.62)" : "rgba(38, 69, 48, 0.52)";
         ctx.lineWidth = river.width + 30;
         drawPolyline(ctx, river.points);
-        ctx.strokeStyle = "#2f8bb6";
+        ctx.strokeStyle = preset.snow ? "#315f78" : "#2f8bb6";
         ctx.lineWidth = river.width;
         drawPolyline(ctx, river.points);
         ctx.strokeStyle = "rgba(134, 198, 219, 0.44)";
@@ -83,6 +91,10 @@
         ctx.lineWidth = Math.max(3, river.width * 0.04);
         drawPolyline(ctx, river.points.map((point, index) => ({ x: point.x + Math.sin(time + index) * 8, y: point.y - river.width * 0.34 })));
       });
+
+      if (details.budapest) {
+        drawBudapestLandmarks(ctx, details.budapest, time);
+      }
 
       details.grass.forEach(([x, y, width, height]) => {
         ctx.fillStyle = "rgba(45, 92, 42, 0.52)";
@@ -154,6 +166,9 @@
       details.wrecks.forEach(([x, y, angle]) => drawWreck(ctx, x, y, angle));
       details.fires.forEach(([x, y, size]) => drawBattleFire(ctx, x, y, size, time));
       details.smoke.forEach(([x, y, size], index) => drawBattleSmoke(ctx, x, y, size, time + index * 0.7));
+      if (preset.snow) {
+        drawSnowfall(ctx, time);
+      }
       drawWorldAtmosphere(ctx, preset, time);
     }
 
@@ -417,6 +432,83 @@
       ctx.moveTo(-width / 2 + roofInset + 10, -height / 2 + roofInset + 10);
       ctx.lineTo(width / 2 - roofInset - 16, -height / 2 + roofInset + 10);
       ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawBudapestRoad(ctx, road) {
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "rgba(36, 47, 52, .42)";
+      ctx.lineWidth = 60;
+      drawPolyline(ctx, road.map((point) => ({ x: point.x + 10, y: point.y + 14 })));
+      ctx.strokeStyle = "#343c40";
+      ctx.lineWidth = 46;
+      drawPolyline(ctx, road);
+      ctx.strokeStyle = "#566267";
+      ctx.lineWidth = 36;
+      drawPolyline(ctx, road);
+      ctx.strokeStyle = "rgba(235, 243, 244, .72)";
+      ctx.lineWidth = 8;
+      drawPolyline(ctx, road.map((point) => ({ x: point.x, y: point.y - 38 })));
+      ctx.strokeStyle = "rgba(203, 216, 218, .56)";
+      ctx.lineWidth = 5;
+      drawPolyline(ctx, road.map((point) => ({ x: point.x, y: point.y + 38 })));
+      ctx.setLineDash([34, 42]);
+      ctx.strokeStyle = "rgba(220, 226, 222, .42)";
+      ctx.lineWidth = 3;
+      drawPolyline(ctx, road);
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    function drawBudapestBuilding(ctx, x, y, width, height, index) {
+      const collapse = index % 4;
+      const roof = index % 2 ? "#596361" : "#68706c";
+      const roofDark = index % 2 ? "#35403f" : "#424b49";
+      drawProjectedShadow(ctx, x, y, width + 46, height + 38, 0, .38);
+      ctx.save();
+      ctx.translate(x, y);
+      // Budapest is rendered from above: the visible surface is a roof plan,
+      // while damage is shown as collapsed roof sections and exposed rooms.
+      ctx.fillStyle = "rgba(11, 17, 20, .42)";
+      ctx.fillRect(-width / 2 + 18, -height / 2 + 22, width, height);
+      ctx.fillStyle = roof;
+      ctx.strokeStyle = "#202729";
+      ctx.lineWidth = 6;
+      ctx.fillRect(-width / 2, -height / 2, width, height);
+      ctx.strokeRect(-width / 2, -height / 2, width, height);
+
+      ctx.strokeStyle = "rgba(226, 235, 233, .24)";
+      ctx.lineWidth = 3;
+      for (let line = -width / 2 + 42; line < width / 2; line += 48) {
+        ctx.beginPath(); ctx.moveTo(line, -height / 2 + 12); ctx.lineTo(line, height / 2 - 12); ctx.stroke();
+      }
+      for (let line = -height / 2 + 38; line < height / 2; line += 46) {
+        ctx.beginPath(); ctx.moveTo(-width / 2 + 12, line); ctx.lineTo(width / 2 - 12, line); ctx.stroke();
+      }
+
+      ctx.fillStyle = roofDark;
+      if (collapse === 0 || collapse === 2) {
+        ctx.beginPath();
+        ctx.moveTo(-width / 2 + 8, -height / 2 + 8);
+        ctx.lineTo(-width * .12, -height * .18);
+        ctx.lineTo(width * .12, -height * .34);
+        ctx.lineTo(width / 2 - 8, -height * .12);
+        ctx.lineTo(width / 2 - 8, height / 2 - 8);
+        ctx.lineTo(-width / 2 + 8, height / 2 - 8);
+        ctx.closePath(); ctx.fill();
+      }
+      if (collapse === 1 || collapse === 3) {
+        ctx.fillRect(-width * .38, -height * .38, width * .32, height * .3);
+        ctx.strokeStyle = "#171d1e"; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(width * .18, -height * .72); ctx.lineTo(width * .48, -height * .34); ctx.stroke();
+      }
+      ctx.fillStyle = "rgba(239, 246, 246, .76)";
+      ctx.fillRect(-width / 2 - 3, -height / 2 - 3, width + 6, 13);
+      ctx.fillRect(-width / 2 - 3, height / 2 - 10, width + 6, 10);
+      ctx.fillStyle = "#171e20";
+      ctx.fillRect(-width * .1, -height * .08, width * .2, height * .25);
       ctx.restore();
     }
 
@@ -773,12 +865,34 @@
       const bodyWidth = 78 * sizeScale;
       const bodyHeight = 48 * sizeScale;
       const bodySize = getFittedImageSize(tank.bodyImage, bodyWidth, bodyHeight);
+      const waterRockAngle = destroyed ? 0 : (tank.waterRockAmount || 0)
+        * Math.sin(performance.now() / 700 + (tank.waterRockPhase || 0)) * 0.03;
 
       drawProjectedShadow(ctx, tank.x, tank.y, 88 * sizeScale, 48 * sizeScale, tank.angle, destroyed ? 0.22 : 0.34);
       ctx.save();
       ctx.translate(tank.x, tank.y);
-      ctx.rotate(tank.angle);
+      ctx.rotate(tank.angle + waterRockAngle);
       ctx.globalAlpha = destroyed ? 0.72 : 1;
+      if (!destroyed && tank.rocketBooster?.activeTime > 0) {
+        const flameLength = 14 + Math.sin(performance.now() / 80) * 4;
+
+        [-0.22, 0.22].forEach((offset) => {
+          const y = bodyHeight * offset;
+
+          ctx.fillStyle = "#ff8b24";
+          ctx.beginPath();
+          ctx.moveTo(-bodyWidth / 2 + 3, y - 5);
+          ctx.lineTo(-bodyWidth / 2 - flameLength, y);
+          ctx.lineTo(-bodyWidth / 2 + 3, y + 5);
+          ctx.fill();
+          ctx.fillStyle = "#ffe07a";
+          ctx.beginPath();
+          ctx.moveTo(-bodyWidth / 2 + 2, y - 2);
+          ctx.lineTo(-bodyWidth / 2 - flameLength * 0.65, y);
+          ctx.lineTo(-bodyWidth / 2 + 2, y + 2);
+          ctx.fill();
+        });
+      }
       drawTankPart(ctx, tank.bodyImage, bodyWidth, bodyHeight, tankColor);
       if (destroyed) {
         ctx.globalAlpha = 0.62;
@@ -797,7 +911,7 @@
 
         ctx.save();
         ctx.translate(tank.x, tank.y);
-        ctx.rotate(tank.turretAngle);
+        ctx.rotate(tank.turretAngle + waterRockAngle);
         ctx.globalAlpha = destroyed ? 0.72 : 1;
         drawTankPart(ctx, tank.turretImage, turretWidth, turretHeight, tankColor);
         if (destroyed) {
@@ -812,6 +926,273 @@
         drawBattleFire(ctx, tank.x + 8, tank.y - 8, 24, performance.now() / 1000);
         drawBattleSmoke(ctx, tank.x - 2, tank.y - 18, 30, performance.now() / 1000);
       }
+    }
+
+    function getNightHeadlightOccluders() {
+      const occluders = [];
+
+      battleState.rocks.forEach((rock, index) => {
+        occluders.push({ rect: getRockCollisionRect(rock, index) });
+      });
+      (battleState.mapDetails?.buildings || []).forEach((building) => {
+        occluders.push({ rect: getBuildingCollisionRect(building) });
+      });
+      getActiveDestructibles().forEach((item) => {
+        occluders.push({ rect: getDestructibleCollisionRect(item) });
+      });
+      getMapWreckCollisionRects().forEach((rect) => occluders.push({ rect }));
+      getAllBattleTanks().forEach((otherTank) => {
+        occluders.push({ rect: getTankCollisionRect(otherTank), tank: otherTank });
+      });
+
+      return occluders;
+    }
+
+    function getHeadlightRayHitDistance(origin, angle, rect, maxDistance) {
+      const rectAngle = rect.angle || 0;
+      const cos = Math.cos(rectAngle);
+      const sin = Math.sin(rectAngle);
+      const offsetX = origin.x - rect.x;
+      const offsetY = origin.y - rect.y;
+      const localX = offsetX * cos + offsetY * sin;
+      const localY = -offsetX * sin + offsetY * cos;
+      const localAngle = angle - rectAngle;
+      const directionX = Math.cos(localAngle);
+      const directionY = Math.sin(localAngle);
+      const halfWidth = rect.width / 2;
+      const halfHeight = rect.height / 2;
+      let near = 0;
+      let far = maxDistance;
+
+      for (const [position, direction, halfSize] of [
+        [localX, directionX, halfWidth],
+        [localY, directionY, halfHeight]
+      ]) {
+        if (Math.abs(direction) < 0.000001) {
+          if (position < -halfSize || position > halfSize) return null;
+          continue;
+        }
+
+        let first = (-halfSize - position) / direction;
+        let second = (halfSize - position) / direction;
+        if (first > second) [first, second] = [second, first];
+        near = Math.max(near, first);
+        far = Math.min(far, second);
+        if (near > far) return null;
+      }
+
+      return near <= maxDistance && far >= 0 ? Math.max(0, near) : null;
+    }
+
+    function drawNightTankHeadlights(ctx, tank, occluders) {
+      if (!tankIsAlive(tank)) {
+        return;
+      }
+
+      const sizeScale = tank.sizeScale || getTankSizeScale(tank.tank);
+      const beamStart = 24 * sizeScale;
+      const beamLength = 280 * sizeScale;
+      const beamHalfWidth = 92 * sizeScale;
+
+      ctx.save();
+      ctx.translate(tank.x, tank.y);
+      ctx.rotate(tank.angle);
+      ctx.globalCompositeOperation = "screen";
+      [-1, 1].forEach((side) => {
+        const lampY = side * 14 * sizeScale;
+        const lampOrigin = {
+          x: tank.x + Math.cos(tank.angle) * beamStart - Math.sin(tank.angle) * lampY,
+          y: tank.y + Math.sin(tank.angle) * beamStart + Math.cos(tank.angle) * lampY
+        };
+        const spreadAngle = 0.24;
+        const sideAngle = side * 0.055;
+        const rayCount = 16;
+        const beam = ctx.createLinearGradient(beamStart, lampY, beamLength, lampY + side * beamHalfWidth * 0.72);
+        const endpoints = [];
+
+        for (let rayIndex = 0; rayIndex <= rayCount; rayIndex += 1) {
+          const rayOffset = -spreadAngle + spreadAngle * 2 * rayIndex / rayCount;
+          const relativeAngle = sideAngle + rayOffset;
+          const rayAngle = tank.angle + relativeAngle;
+          let distance = beamLength;
+
+          occluders.forEach((occluder) => {
+            if (occluder.tank === tank) return;
+            const hitDistance = getHeadlightRayHitDistance(lampOrigin, rayAngle, occluder.rect, distance);
+            if (hitDistance !== null) distance = hitDistance;
+          });
+
+          endpoints.push({
+            x: beamStart + Math.cos(relativeAngle) * distance,
+            y: lampY + Math.sin(relativeAngle) * distance
+          });
+        }
+
+        beam.addColorStop(0, "rgba(255, 241, 184, 0.32)");
+        beam.addColorStop(0.28, "rgba(255, 235, 171, 0.15)");
+        beam.addColorStop(1, "rgba(255, 226, 150, 0)");
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(beamStart, lampY - 3 * sizeScale);
+        endpoints.forEach((point) => ctx.lineTo(point.x, point.y));
+        ctx.lineTo(beamStart, lampY + 3 * sizeScale);
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = "rgba(255, 242, 194, 0.86)";
+      [-14, 14].forEach((offset) => {
+        ctx.beginPath();
+        ctx.arc(beamStart - 2 * sizeScale, offset * sizeScale, 2.2 * sizeScale, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    function drawBudapestLandmarks(ctx, landmarks, time) {
+      const drawBridge = ([x, y, width, height]) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.fillStyle = "rgba(10, 18, 23, .38)";
+        ctx.fillRect(-width / 2 + 18, -height / 2 + 18, width, height);
+        ctx.fillStyle = "#4d5b5e";
+        ctx.strokeStyle = "#22292d";
+        ctx.lineWidth = 7;
+        ctx.fillRect(-width / 2, -height / 2, width, height);
+        ctx.strokeRect(-width / 2, -height / 2, width, height);
+        ctx.fillStyle = "#293538";
+        ctx.fillRect(-width / 2, -height * .13, width, height * .26);
+        ctx.strokeStyle = "rgba(236, 245, 245, .72)";
+        ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.moveTo(-width / 2, -height / 2); ctx.lineTo(width / 2, -height / 2); ctx.stroke();
+        ctx.strokeStyle = "#b7c6c9";
+        ctx.lineWidth = 4;
+        for (let offset = -width / 2 + 35; offset < width / 2; offset += 48) {
+          ctx.beginPath(); ctx.moveTo(offset, -height / 2 + 10); ctx.lineTo(offset, height / 2 - 10); ctx.stroke();
+        }
+        ctx.fillStyle = "#7b8889";
+        ctx.fillRect(-width * .32, -height * .5, width * .08, height);
+        ctx.fillRect(width * .24, -height * .5, width * .08, height);
+        ctx.restore();
+      };
+
+      const drawChainBridge = ([x, y, width, height]) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.fillStyle = "rgba(8, 14, 18, .48)";
+        ctx.fillRect(-width / 2 + 20, -height / 2 + 22, width, height);
+        ctx.fillStyle = "#4a585b";
+        ctx.strokeStyle = "#1d2528";
+        ctx.lineWidth = 7;
+        ctx.fillRect(-width / 2, -height / 2, width, height);
+        ctx.strokeRect(-width / 2, -height / 2, width, height);
+
+        [-1, 1].forEach((side) => {
+          const towerX = side * width * .22;
+          ctx.fillStyle = "#687375";
+          ctx.fillRect(towerX - 42, -height / 2 - 12, 84, height + 24);
+          ctx.strokeRect(towerX - 42, -height / 2 - 12, 84, height + 24);
+          ctx.fillStyle = "#30393c";
+          ctx.fillRect(towerX - 18, -height * .24, 36, height * .48);
+        });
+
+        ctx.strokeStyle = "#c2d0d1";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-width / 2, -height * .22);
+        ctx.quadraticCurveTo(-width * .3, height * .3, -width * .22, -height * .28);
+        ctx.quadraticCurveTo(0, height * .3, width * .22, -height * .28);
+        ctx.quadraticCurveTo(width * .3, height * .3, width / 2, -height * .22);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#9eabad";
+        ctx.lineWidth = 3;
+        for (let offset = -width / 2 + 42; offset < width / 2; offset += 46) {
+          const distance = Math.min(Math.abs(offset), width * .22);
+          const cableY = distance < width * .22
+            ? -height * .28 + (height * .56 * (distance / (width * .22)))
+            : -height * .22 + height * .42 * ((width / 2 - Math.abs(offset)) / (width * .28));
+          ctx.beginPath();
+          ctx.moveTo(offset, -height * .46);
+          ctx.lineTo(offset, cableY);
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = "rgba(241, 248, 248, .88)";
+        ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.moveTo(-width / 2, -height / 2); ctx.lineTo(width / 2, -height / 2); ctx.stroke();
+        ctx.restore();
+      };
+
+      if (landmarks.island) {
+        const points = landmarks.island.points || landmarks.island;
+        ctx.save();
+        ctx.fillStyle = "rgba(20, 38, 31, .35)";
+        ctx.strokeStyle = "#263f35";
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        points.forEach((point, index) => index ? ctx.lineTo(point.x + 18, point.y + 18) : ctx.moveTo(point.x + 18, point.y + 18));
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#6e8b62";
+        ctx.strokeStyle = "#294735";
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        points.forEach((point, index) => index ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y));
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "rgba(230, 241, 228, .7)";
+        points.forEach((point, index) => { if (index % 2 === 0) { ctx.beginPath(); ctx.arc(point.x, point.y, 8, 0, Math.PI * 2); ctx.fill(); } });
+        ctx.restore();
+      }
+      if (!landmarks.parliament) {
+        if (landmarks.chainBridge) drawChainBridge(landmarks.chainBridge);
+        void time;
+        return;
+      }
+
+      const [parliamentX, parliamentY, parliamentW, parliamentH] = landmarks.parliament;
+      drawProjectedShadow(ctx, parliamentX, parliamentY, parliamentW + 42, parliamentH + 30, 0, .34);
+      ctx.save(); ctx.translate(parliamentX, parliamentY);
+      ctx.fillStyle = "#817f77"; ctx.strokeStyle = "#252729"; ctx.lineWidth = 6;
+      ctx.fillRect(-parliamentW / 2, -parliamentH / 2, parliamentW, parliamentH); ctx.strokeRect(-parliamentW / 2, -parliamentH / 2, parliamentW, parliamentH);
+      ctx.fillStyle = "#3c4548";
+      ctx.fillRect(-parliamentW * .36, -parliamentH * .3, parliamentW * .72, parliamentH * .6);
+      ctx.strokeStyle = "#a6aaa1"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0, 0, parliamentW * .16, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "#686a68"; ctx.beginPath(); ctx.arc(0, 0, parliamentW * .13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#d8d6c9"; ctx.fillRect(-parliamentW * .46, -parliamentH * .42, parliamentW * .92, 16); ctx.restore();
+
+      const [castleX, castleY, castleW, castleH] = landmarks.castle;
+      drawProjectedShadow(ctx, castleX, castleY, castleW + 55, castleH + 38, 0, .34);
+      ctx.save(); ctx.translate(castleX, castleY); ctx.fillStyle = "#756d64"; ctx.strokeStyle = "#252729"; ctx.lineWidth = 7;
+      ctx.fillRect(-castleW / 2, -castleH / 2, castleW, castleH); ctx.strokeRect(-castleW / 2, -castleH / 2, castleW, castleH);
+      ctx.fillStyle = "#5b514b";
+      ctx.fillRect(-castleW * .42, -castleH * .38, castleW * .2, castleH * .76);
+      ctx.fillRect(castleW * .22, -castleH * .38, castleW * .2, castleH * .76);
+      ctx.fillStyle = "#343a3d"; ctx.fillRect(-castleW * .1, -castleH * .22, castleW * .2, castleH * .44); ctx.restore();
+
+      drawBridge(landmarks.margaretBridge); drawChainBridge(landmarks.chainBridge); drawBridge(landmarks.libertyBridge);
+
+      const [basilicaX, basilicaY, basilicaW, basilicaH] = landmarks.basilica;
+      ctx.save(); ctx.translate(basilicaX, basilicaY); ctx.fillStyle = "#7b7e7d"; ctx.strokeStyle = "#252729"; ctx.lineWidth = 5;
+      ctx.fillRect(-basilicaW / 2, -basilicaH / 2, basilicaW, basilicaH); ctx.strokeRect(-basilicaW / 2, -basilicaH / 2, basilicaW, basilicaH);
+      ctx.fillStyle = "#596465"; ctx.beginPath(); ctx.arc(0, 0, basilicaW * .28, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
+
+      const [bastionX, bastionY, bastionW, bastionH] = landmarks.bastion;
+      ctx.save(); ctx.translate(bastionX, bastionY); ctx.fillStyle = "#a0a29c"; ctx.strokeStyle = "#303436"; ctx.lineWidth = 5;
+      ctx.fillRect(-bastionW / 2, -bastionH / 2, bastionW, bastionH); for (let x = -bastionW / 2 + 24; x < bastionW / 2; x += 62) { ctx.beginPath(); ctx.moveTo(x, -bastionH / 2); ctx.lineTo(x + 25, -bastionH * .82); ctx.lineTo(x + 50, -bastionH / 2); ctx.fill(); ctx.stroke(); } ctx.restore();
+      void time;
+    }
+
+    function drawSnowfall(ctx, time) {
+      ctx.save(); ctx.fillStyle = "rgba(244, 250, 255, .72)";
+      for (let index = 0; index < 180; index += 1) {
+        const x = (seededNoise(index, 19, 7) * battleState.mapWidth + Math.sin(time * .35 + index) * 22) % battleState.mapWidth;
+        const y = (seededNoise(index, 23, 7) * battleState.mapHeight + time * (14 + index % 5)) % battleState.mapHeight;
+        const size = 1.5 + seededNoise(index, 29, 7) * 3.2;
+        ctx.beginPath(); ctx.arc(x, y, size, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
     }
 
     function drawTankHealthBar(ctx, tank) {
@@ -1250,6 +1631,88 @@
       }
     }
 
+    function drawBattleSummaryPanel(ctx, left, top) {
+      const stats = battleState.stats;
+      if (!stats) return;
+
+      const panelWidth = 218;
+      const panelHeight = 194;
+      const valuesX = left + 78;
+      const tierColors = ["#64b9ad", "#f4ce43", "#ff7a36", "#ed4352"];
+      const damageRatio = normalizeNumber(stats.damage) / Math.max(1, normalizeNumber(battleState.player?.maxHealth));
+      const damageTier = damageRatio < 0.3 ? 0 : damageRatio <= 1.4 ? 1 : damageRatio <= 2 ? 2 : 3;
+      const tiers = Array.isArray(stats.armorBounceTiers) ? stats.armorBounceTiers : [0, 0, 0, 0];
+
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = "rgba(8, 10, 12, 0.82)";
+      ctx.fillRect(left, top, panelWidth, panelHeight);
+      ctx.strokeStyle = "rgba(244, 206, 67, 0.8)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(left, top, panelWidth, panelHeight);
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#f4ce43";
+      ctx.font = "bold 11px Tahoma, Arial, sans-serif";
+      ctx.fillText("СТАТИСТИКА БОЯ", left + 9, top + 13);
+
+      const badgeX = left + 39;
+      const badgeY = top + 66;
+      ctx.beginPath();
+      ctx.arc(badgeX, badgeY, 27, 0, Math.PI * 2);
+      ctx.fillStyle = tierColors[damageTier];
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(badgeX, badgeY, 21, 0, Math.PI * 2);
+      ctx.fillStyle = "#f47721";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(badgeX, badgeY, 15, 0, Math.PI * 2);
+      ctx.fillStyle = "#111111";
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      const totalDamage = Math.max(0, Math.round(stats.damage));
+      const badgeDamage = totalDamage >= 10000 ? `${Math.round(totalDamage / 1000)}k` : String(totalDamage);
+      ctx.font = `bold ${badgeDamage.length >= 5 ? 8 : 10}px Tahoma, Arial, sans-serif`;
+      ctx.fillText(badgeDamage, badgeX, badgeY);
+      ctx.fillStyle = "#f2f2f2";
+      ctx.font = "bold 9px Tahoma, Arial, sans-serif";
+      ctx.fillText("УРОН", badgeX, top + 102);
+
+      ctx.textAlign = "left";
+      ctx.font = "bold 8px Tahoma, Arial, sans-serif";
+      const rows = [
+        ["УРОН", totalDamage.toLocaleString("ru-RU"), "#f2f2f2"],
+        ["ФРАГИ", Math.round(stats.kills || 0), "#ed4352"],
+        ["ЗАХВАТ", `${Math.round(stats.baseCapture || 0)}%`, "#f4ce43"],
+        ["ЗАБЛОКИРОВАНО", Math.round(stats.blockedDamage || 0).toLocaleString("ru-RU"), "#64b9ad"],
+        ["ПРОБИТИЯ", Math.round(stats.penetrations || 0), "#f2f2f2"],
+        ["НЕПРОБИТИЯ", Math.round(stats.nonPenetrations || 0), "#f2f2f2"],
+        ["ОТБИТО ПО НАМ", Math.round(stats.incomingNonPenetrations || 0), "#64b9ad"],
+        ["ПРОБИЛИ НАС", Math.round(stats.incomingPenetrations || 0), "#ed4352"]
+      ];
+      rows.forEach(([label, value, color], index) => {
+        ctx.fillStyle = color;
+        ctx.fillText(label, valuesX, top + 31 + index * 15);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(String(value), left + panelWidth - 9, top + 31 + index * 15);
+        ctx.textAlign = "left";
+      });
+
+      tiers.forEach((count, index) => {
+        const x = valuesX + index * 33;
+        ctx.fillStyle = tierColors[index];
+        ctx.fillRect(x, top + 177, 28, 15);
+        ctx.fillStyle = "#111111";
+        ctx.textAlign = "center";
+        ctx.font = "bold 9px Tahoma, Arial, sans-serif";
+        ctx.fillText(`${index + 1}: ${count || 0}`, x + 14, top + 184);
+      });
+      ctx.restore();
+    }
+
     function drawBattleHud(ctx) {
       const player = battleState.player;
       const width = battleCanvas.clientWidth;
@@ -1320,6 +1783,14 @@
       if (battleState.teamListVisible) {
         drawBattleTeamList(ctx, battleState.allies, 16, 58, "#39c64a", "left");
         drawBattleTeamList(ctx, battleState.enemies, width - 16, 58, "#d82020", "right");
+      }
+      const summaryPanelHeight = 194;
+      const summaryPanelTop = Math.min(
+        58 + (battleState.teamListVisible ? battleState.allies.length * 22 : 0) + 8,
+        Math.max(16, battleCanvas.clientHeight - summaryPanelHeight - 16)
+      );
+      if (gameSettings.showBattleStatsPanel) {
+        drawBattleSummaryPanel(ctx, 16, summaryPanelTop);
       }
       drawBattleTutorial(ctx, width, battleCanvas.clientHeight);
       drawMinimap(ctx);
@@ -1401,6 +1872,13 @@
       ctx.scale(battleState.camera.scale, battleState.camera.scale);
       ctx.translate(-battleState.camera.x, -battleState.camera.y);
       drawBattleMap(ctx);
+      if (battleState.mapPreset?.id === "moon") {
+        const headlightOccluders = getNightHeadlightOccluders();
+        battleState.enemies
+          .filter((tank) => tank.spotted)
+          .forEach((tank) => drawNightTankHeadlights(ctx, tank, headlightOccluders));
+        battleState.allies.forEach((tank) => drawNightTankHeadlights(ctx, tank, headlightOccluders));
+      }
       battleState.projectiles.forEach((projectile) => drawProjectile(ctx, projectile));
       battleState.enemies
         .filter((tank) => tank.spotted || !tankIsAlive(tank))

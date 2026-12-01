@@ -7,7 +7,7 @@
     "name": "Европа",
     "width": 1500,
     "height": 920,
-    "file": "Европа.json"
+    "file": null
   },
   "countries": [
     {
@@ -452,6 +452,7 @@
         199,
         268,
         324,
+        326,
         405,
         408,
         411,
@@ -913,7 +914,6 @@
         309,
         310,
         312,
-        326,
         404,
         863,
         881,
@@ -924,7 +924,8 @@
         3834,
         3835,
         3836,
-        3837
+        3837,
+        11273
       ]
     },
     {
@@ -1004,7 +1005,8 @@
         3176,
         3179,
         11263,
-        11267
+        11267,
+        11274
       ]
     },
     {
@@ -1898,6 +1900,7 @@
       "subjectType": "puppet",
       "subjectAutonomy": 0,
       "regionIds": [
+        83,
         85,
         87,
         950,
@@ -1924,7 +1927,8 @@
         3441,
         3442,
         8085,
-        8086
+        8086,
+        11272
       ]
     },
     {
@@ -1968,16 +1972,14 @@
       "id": 65,
       "name": "Израиль",
       "ideology": "neutral",
-      "capitalRegionId": 19,
+      "capitalRegionId": null,
       "color": "#0038b8",
       "flag": "flags/01-современные-страны/Израиль.png",
       "flagId": "iso:IL",
       "subjectOf": null,
       "subjectType": "puppet",
       "subjectAutonomy": 0,
-      "regionIds": [
-        19
-      ]
+      "regionIds": []
     },
     {
       "id": 66,
@@ -2029,16 +2031,14 @@
       "id": 69,
       "name": "Ливан",
       "ideology": "neutral",
-      "capitalRegionId": 83,
+      "capitalRegionId": null,
       "color": "#02a951",
       "flag": "flags/01-современные-страны/Ливан.png",
       "flagId": "iso:LB",
       "subjectOf": null,
       "subjectType": "puppet",
       "subjectAutonomy": 0,
-      "regionIds": [
-        83
-      ]
+      "regionIds": []
     },
     {
       "id": 70,
@@ -2091,7 +2091,7 @@
       "id": 72,
       "name": "Палестина",
       "ideology": "neutral",
-      "capitalRegionId": 20,
+      "capitalRegionId": 22,
       "color": "#86e496",
       "flag": "flags/01-современные-страны/Палестина.png",
       "flagId": "iso:PS",
@@ -2099,8 +2099,12 @@
       "subjectType": "puppet",
       "subjectAutonomy": 0,
       "regionIds": [
+        19,
         20,
-        22
+        22,
+        11269,
+        11270,
+        11271
       ]
     },
     {
@@ -2160,6 +2164,21 @@
       "subjectType": "puppet",
       "subjectAutonomy": 0,
       "regionIds": []
+    },
+    {
+      "id": 77,
+      "name": "Данциг",
+      "ideology": "neutral",
+      "capitalRegionId": 11275,
+      "color": "#f50505",
+      "flag": null,
+      "flagId": "",
+      "subjectOf": null,
+      "subjectType": "puppet",
+      "subjectAutonomy": 1,
+      "regionIds": [
+        11275
+      ]
     }
   ],
   "occupations": [],

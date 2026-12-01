@@ -251,13 +251,12 @@
       }
 
       if (method === "gold") {
-        if (playerResources.gold < crewGoldTrainPrice) {
+        if (normalizeNumber(member.experience) >= crewExperienceToTrain || playerResources.gold < crewGoldTrainPrice) {
           return;
         }
 
         playerResources.gold -= crewGoldTrainPrice;
         member.experience = crewExperienceToTrain;
-        member.elite = true;
         savePlayerResources();
       } else {
         member.experience = Math.min(crewExperienceToTrain, normalizeNumber(member.experience));
@@ -287,7 +286,7 @@
         const progress = document.createElement("div");
         const trainButton = document.createElement("button");
         const goldButton = document.createElement("button");
-        const percent = Math.round((0.9 + Math.min(1, normalizeNumber(member.experience) / crewExperienceToTrain) * 0.1) * (member.elite ? 1.05 : 1) * 100);
+        const percent = Math.round((0.9 + Math.min(1, normalizeNumber(member.experience) / crewExperienceToTrain) * 0.1) * 100);
 
         row.className = "crewMember";
         info.className = "crewInfo";
@@ -302,7 +301,7 @@
         trainButton.disabled = true;
         trainButton.addEventListener("click", () => trainCrewMember(targetTank, role.id, "experience"));
         goldButton.textContent = `Улучшить: ${crewGoldTrainPrice} золота`;
-        goldButton.disabled = member.elite || playerResources.gold < crewGoldTrainPrice;
+        goldButton.disabled = member.experience >= crewExperienceToTrain || playerResources.gold < crewGoldTrainPrice;
         goldButton.addEventListener("click", () => trainCrewMember(targetTank, role.id, "gold"));
         row.append(info, progress, trainButton, goldButton);
         screen.append(row);
@@ -444,6 +443,7 @@
         createHangarTankStat("Пробитие", formatStoredNumber(bestPenetration)),
         createHangarTankStat("Перезарядка", `${reload.toFixed(1)} с`),
         createHangarTankStat("Скорость", `${Math.round(speed)} ед/с`),
+        createHangarTankStat("Масса", `${tank.mass || 0} т`),
         createHangarTankStat("Броня", formatStoredNumber(tank.averageArmor || 0)),
         createHangarTankStat("Боекомплект", `${formatStoredNumber(ammoTotal)} / ${formatStoredNumber(getTankAmmoCapacity(tank))}`),
         createHangarTankStat("Роль", roleInfo.title)
@@ -463,6 +463,7 @@
 
     function selectTank(tank) {
       selectedTank = tank;
+      saveSelectedTank(tank);
       renderHangarTankStats(tank);
       setTankImage(hangarTank, tank.name);
       setTankImageScale(hangarTank, tank);
@@ -473,16 +474,22 @@
     function setTankImage(image, tankName) {
       delete image.dataset.fallbackLoaded;
       image.alt = tankName;
-      image.src = `./img/tanki/${tankName}.png`;
+      const sources = [
+        `./img/tanki/${tankName}.svg`,
+        `./img/tanki/${tankName}.png`,
+        `./${tankName}.svg`,
+        `./${tankName}.png`
+      ];
+      let sourceIndex = 0;
       image.onerror = () => {
-        if (image.dataset.fallbackLoaded) {
+        sourceIndex += 1;
+        if (sourceIndex >= sources.length) {
           image.removeAttribute("src");
           return;
         }
-
-        image.dataset.fallbackLoaded = "true";
-        image.src = `./${tankName}.png`;
+        image.src = sources[sourceIndex];
       };
+      image.src = sources[sourceIndex];
     }
 
     function setTankImageScale(image, tank) {
@@ -634,6 +641,28 @@
         .sort((first, second) => String(first).localeCompare(String(second), "ru", { numeric: true }));
     }
 
+    function saveTankBarFilters() {
+      setCookie("tankBarFilters", JSON.stringify(tankBarFilters));
+    }
+
+    function loadTankBarFilters() {
+      const stored = parseStoredJson("tankBarFilters", {});
+      if (!stored || typeof stored !== "object" || Array.isArray(stored)) return;
+
+      const availableTanks = loadedTanks.filter(tankIsAvailableInCurrentMode);
+      const validValues = {
+        nation: getTankFilterOptions(availableTanks, "nation"),
+        level: getTankFilterOptions(availableTanks, "level", (value) => String(value)),
+        type: ["regular", "premium", "collectible", "future", ...(developerModeEnabled ? ["developer"] : [])],
+        className: getTankFilterOptions(availableTanks, "className")
+      };
+
+      Object.keys(tankBarFilters).forEach((name) => {
+        tankBarFilters[name] = stored[name] === "all" || validValues[name].includes(stored[name])
+          ? stored[name] : "all";
+      });
+    }
+
     function tankMatchesBarFilters(tank) {
       if (!tankIsAvailableInCurrentMode(tank)) {
         return false;
@@ -661,24 +690,58 @@
     }
 
     function createTankFilterSelect(label, value, options, onChange) {
-      const wrapper = document.createElement("label");
+      const wrapper = document.createElement("div");
       const title = document.createElement("span");
-      const select = document.createElement("select");
+      const control = document.createElement("div");
+      const trigger = document.createElement("button");
+      const menu = document.createElement("div");
 
       wrapper.className = "tankFilterField";
       title.textContent = label;
+      control.className = "customTankSelect";
+      trigger.type = "button";
+      trigger.className = "customTankSelectTrigger";
+      trigger.setAttribute("aria-haspopup", "listbox");
+      trigger.setAttribute("aria-expanded", "false");
+      menu.className = "customTankSelectMenu";
+      menu.setAttribute("role", "listbox");
 
       options.forEach((option) => {
-        const element = document.createElement("option");
+        const element = document.createElement("button");
 
+        element.type = "button";
+        element.className = "customTankSelectOption";
+        element.setAttribute("role", "option");
         element.value = option.value;
         element.textContent = option.label;
-        select.append(element);
+        element.setAttribute("aria-selected", String(option.value === value));
+        element.addEventListener("click", () => {
+          control.classList.remove("open");
+          trigger.setAttribute("aria-expanded", "false");
+          trigger.textContent = option.label;
+          menu.querySelectorAll(".customTankSelectOption").forEach((item) => {
+            item.setAttribute("aria-selected", String(item.value === option.value));
+          });
+          onChange(option.value);
+        });
+        menu.append(element);
       });
 
-      select.value = value;
-      select.addEventListener("change", () => onChange(select.value));
-      wrapper.append(title, select);
+      const selected = options.find((option) => option.value === value) || options[0];
+      trigger.textContent = selected.label;
+      trigger.addEventListener("click", () => {
+        const shouldOpen = !control.classList.contains("open");
+
+        wrapper.parentElement?.querySelectorAll(".customTankSelect.open").forEach((item) => {
+          item.classList.remove("open");
+          item.querySelector(".customTankSelectTrigger")?.setAttribute("aria-expanded", "false");
+        });
+        control.classList.toggle("open", shouldOpen);
+        trigger.setAttribute("aria-expanded", String(shouldOpen));
+      });
+
+      control.append(trigger, menu);
+      wrapper.append(title, control);
       return wrapper;
     }
 
@@ -693,7 +756,8 @@
       const classes = getTankFilterOptions(availableTanks, "className");
       const updateFilter = (name, value) => {
         tankBarFilters[name] = value;
-        renderTankFilters();
+        saveTankBarFilters();
+        resetButton.textContent = `Сбросить (${loadedTanks.filter(tankMatchesBarFilters).length})`;
         renderTankBar(loadedTanks);
       };
 
@@ -743,6 +807,7 @@
         tankBarFilters.level = "all";
         tankBarFilters.type = "all";
         tankBarFilters.className = "all";
+        saveTankBarFilters();
         renderTankFilters();
         renderTankBar(loadedTanks);
       });
@@ -911,6 +976,7 @@
 
         playerResources.silver -= price;
         targetTank.state = 2;
+        loadTankAmmo(targetTank);
         savePlayerResources();
         saveTankState(targetTank);
         selectTank(targetTank);

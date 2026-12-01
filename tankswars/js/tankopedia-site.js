@@ -1,3 +1,13 @@
+(() => {
+  const winter = new Date().getMonth() === 11 || new Date().getMonth() <= 1;
+  const suffix = winter ? "-NE" : "";
+  const files = { default: "kursor", pointer: "kursor", disabled: "kursor-disabled", text: "kursor-text" };
+  const hotspots = { default: "12 12", pointer: "12 12", disabled: "12 12", text: "12 12" };
+  Object.entries(files).forEach(([name, file]) => {
+    document.documentElement.style.setProperty(`--cursor-${name}`, `url("/img/asseti/${file}${suffix}.svg") ${hotspots[name]}, url("/img/asseti/cursor.png") 10 10, auto`);
+  });
+})();
+
 const elements = {
   list: document.querySelector("#tankList"),
   details: document.querySelector("#tankDetails"),
@@ -15,6 +25,38 @@ const state = {
   filtered: [],
   selectedId: 0
 };
+const tankopediaFiltersStorageKey = "tankopediaFilters";
+
+function saveTankopediaFilters() {
+  try {
+    localStorage.setItem(tankopediaFiltersStorageKey, JSON.stringify({
+      search: elements.search.value,
+      nation: elements.nation.value,
+      level: elements.level.value,
+      className: elements.className.value,
+      status: elements.status.value
+    }));
+  } catch (error) {
+    console.warn("Could not save tankopedia filters.", error);
+  }
+}
+
+function restoreTankopediaFilters() {
+  let stored;
+  try {
+    stored = JSON.parse(localStorage.getItem(tankopediaFiltersStorageKey) || "null");
+  } catch (error) {
+    console.warn("Could not load tankopedia filters.", error);
+    return;
+  }
+  if (!stored || typeof stored !== "object" || Array.isArray(stored)) return;
+
+  elements.search.value = typeof stored.search === "string" ? stored.search.slice(0, 120) : "";
+  for (const name of ["nation", "level", "className", "status"]) {
+    const select = elements[name];
+    select.value = [...select.options].some((option) => option.value === stored[name]) ? stored[name] : "all";
+  }
+}
 
 function parseCsvLine(line) {
   const cells = [];
@@ -286,6 +328,7 @@ function parseTanks(csvText) {
         researchSilverPrice: toInt(cells[13]),
         className: String(cells[14] || "-").trim().toUpperCase(),
         health: toInt(cells[15]),
+        mass: toNumber(cells[35]),
         reloadTime: toNumber(cells[16]),
         hullTurnDelay: toNumber(cells[17]),
         movementDelay: toNumber(cells[18]),
@@ -329,8 +372,10 @@ function setImageFallback(image, paths) {
 
 function setTankImage(image, tankName) {
   setImageFallback(image, [
+    `./img/tanki/${tankName}.svg`,
     `./img/tanki/${tankName}.png`,
     `./img/танки/${tankName}.png`,
+    `./img/korpus/${tankName}.svg`,
     `./img/korpus/${tankName}.png`
   ]);
 }
@@ -497,6 +542,7 @@ function renderDetails(tank) {
     createStat("Пробитие", formatNumber(firstShell.penetration)),
     createStat("Перезарядка", `${formatNumber(tank.reloadTime, 1)} с`),
     createStat("Скорость", `${formatNumber(getMoveSpeed(tank))} ед/с`),
+    createStat("Масса", `${formatNumber(tank.mass, 1)} т`),
     createStat("Поворот корпуса", `${formatNumber(getTurnSpeed(tank))} град/с`),
     createStat("Задержка движения", formatNumber(tank.movementDelay, 3)),
     createStat("Задержка поворота", formatNumber(tank.hullTurnDelay, 3)),
@@ -553,10 +599,13 @@ function render() {
 }
 
 function attachEvents() {
-  [elements.search, elements.nation, elements.level, elements.className, elements.status].forEach((element) => {
-    element.addEventListener("input", render);
-    element.addEventListener("change", render);
-  });
+  const update = () => {
+    saveTankopediaFilters();
+    render();
+  };
+  elements.search.addEventListener("input", update);
+  [elements.nation, elements.level, elements.className, elements.status]
+    .forEach((select) => select.addEventListener("change", update));
 }
 
 async function loadTanks() {
@@ -572,6 +621,7 @@ async function loadTanks() {
   state.selectedId = state.tanks[0]?.id || 0;
   elements.totalCount.textContent = String(state.tanks.length);
   renderFilters();
+  restoreTankopediaFilters();
   render();
 }
 

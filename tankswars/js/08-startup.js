@@ -110,6 +110,8 @@
     }
 
     let mobileControlsPanel = null;
+    let mobileRocketBoosterButton = null;
+    let mobileSiegeModeButton = null;
     const mobileControlPointers = new Map();
     const mobileControlKeyPressCounts = new Map();
 
@@ -247,6 +249,12 @@
         }),
         createMobileControlButton("Ком", "", { down() { ensureTacticalCommandPanel().classList.toggle("open"); } })
       );
+      mobileRocketBoosterButton = createMobileControlButton("Ракеты", "", { down: usePlayerRocketBooster });
+      mobileRocketBoosterButton.hidden = true;
+      actions.append(mobileRocketBoosterButton);
+      mobileSiegeModeButton = createMobileControlButton("Осада", "", { down: togglePlayerSiegeMode });
+      mobileSiegeModeButton.hidden = true;
+      actions.append(mobileSiegeModeButton);
       [1, 2, 3].forEach((shellNumber) => {
         shells.append(createMobileControlButton(String(shellNumber), "", {
           down() {
@@ -266,6 +274,8 @@
       const panel = ensureMobileControlsPanel();
       const visible = battleState.active && shouldUseMobileControls();
 
+      mobileRocketBoosterButton.hidden = !battleState.player?.rocketBooster;
+      mobileSiegeModeButton.hidden = !battleState.player?.siegeMode;
       panel.classList.toggle("isVisible", visible);
       panel.setAttribute("aria-hidden", visible ? "false" : "true");
       if (!visible) {
@@ -464,6 +474,18 @@
         return;
       }
 
+      if (key === "7") {
+        event.preventDefault();
+        if (!event.repeat) usePlayerRocketBooster();
+        return;
+      }
+
+      if (key === "8") {
+        event.preventDefault();
+        if (!event.repeat) togglePlayerSiegeMode();
+        return;
+      }
+
       if (key === gameSettings.keyArtilleryView || key === "g" || key === "\u043f") {
         event.preventDefault();
         if (!event.repeat && tankIsAlive(battleState.player) && tankIsArtillery(battleState.player)) {
@@ -509,7 +531,8 @@
         return;
       }
 
-      if (shouldUseMobileControls()) {
+      battleState.pointerType = event.pointerType || "mouse";
+      if (event.pointerType === "touch") {
         return;
       }
 
@@ -530,7 +553,8 @@
       }
 
       event.preventDefault();
-      if (shouldUseMobileControls()) {
+      battleState.pointerType = event.pointerType || "mouse";
+      if (event.pointerType === "touch") {
         return;
       }
 
@@ -580,8 +604,10 @@
       loadPlayerStats();
 
       loadedTanks = await loadTankRows();
+      loadTankBarFilters();
       const availableTanks = loadedTanks.filter((tank) => tank.state === 2 && tankIsAvailableInCurrentMode(tank));
-      selectedTank = availableTanks[0] || fallbackTanks[0];
+      selectedTank = getSavedSelectedTank(availableTanks) || availableTanks[0] || fallbackTanks[0];
+      saveSelectedTank(selectedTank);
       renderHangarTankStats(selectedTank);
       setTankImage(hangarTank, selectedTank.name);
       renderTopBar();

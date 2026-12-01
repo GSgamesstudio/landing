@@ -1,0 +1,16 @@
+{
+  "FolderOrderSettings":[],
+  "ResourceOrderSettings":[
+    {"name":"obj_loading","order":2,"path":"objects/obj_loading/obj_loading.yy",},
+    {"name":"obj_main_menu","order":3,"path":"objects/obj_main_menu/obj_main_menu.yy",},
+    {"name":"obj_map_editor","order":1,"path":"objects/obj_map_editor/obj_map_editor.yy",},
+    {"name":"obj_scenario_select","order":7,"path":"objects/obj_scenario_select/obj_scenario_select.yy",},
+    {"name":"obj_world_map","order":6,"path":"objects/obj_world_map/obj_world_map.yy",},
+    {"name":"Object2","order":4,"path":"objects/Object2/Object2.yy",},
+    {"name":"rm_loading","order":3,"path":"rooms/rm_loading/rm_loading.yy",},
+    {"name":"rm_main_menu","order":4,"path":"rooms/rm_main_menu/rm_main_menu.yy",},
+    {"name":"rm_map_editor","order":5,"path":"rooms/rm_map_editor/rm_map_editor.yy",},
+    {"name":"rm_scenario_select","order":8,"path":"rooms/rm_scenario_select/rm_scenario_select.yy",},
+    {"name":"rm_world_map","order":7,"path":"rooms/rm_world_map/rm_world_map.yy",},
+  ],
+}

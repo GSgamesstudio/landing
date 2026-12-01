@@ -5,12 +5,45 @@
       -webkit-user-drag: none;
     }
 
+    * {
+      scrollbar-color: #d8f33e #111;
+      scrollbar-width: thin;
+    }
+
+    *::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+
+    *::-webkit-scrollbar-track {
+      background: #111;
+    }
+
+    *::-webkit-scrollbar-thumb {
+      border: 2px solid #111;
+      border-radius: 6px;
+      background: #d8f33e;
+    }
+
+    *::-webkit-scrollbar-thumb:hover {
+      background: #f3d248;
+    }
+
     :root {
       --top-bar-height: 15vh;
       --left-panel-width: min(clamp(108px, 10vw, 156px), calc((100vh - var(--top-bar-height)) / 7));
       --tank-bar-height: calc((100vw - var(--left-panel-width)) / 8 * 9 / 16);
       --nation-tab-count: 15;
       --nation-tab-width: calc(100vw / var(--nation-tab-count));
+      --cursor-default: url("/img/asseti/kursor.svg") 12 12, url("/img/asseti/cursor.png") 10 10, auto;
+      --cursor-pointer: var(--cursor-default);
+      --cursor-disabled: url("/img/asseti/kursor-disabled.svg") 12 12, url("/img/asseti/cursor.png") 10 10, auto;
+      --cursor-not-allowed: url("/img/asseti/kursor-not-allowed.svg") 12 12, url("/img/asseti/cursor.png") 10 10, auto;
+      --cursor-text: url("/img/asseti/kursor-text.svg") 12 12, url("/img/asseti/cursor.png") 10 10, text;
+      --cursor-grab: url("/img/asseti/kursor-grab.svg") 12 12, url("/img/asseti/cursor.png") 10 10, grab;
+      --cursor-grabbing: url("/img/asseti/kursor-grabbing.svg") 12 12, url("/img/asseti/cursor.png") 10 10, grabbing;
+      --cursor-wait: url("/img/asseti/kursor-wait.svg") 12 12, url("/img/asseti/cursor.png") 10 10, wait;
+      --cursor-move: url("/img/asseti/kursor-move.svg") 12 12, url("/img/asseti/cursor.png") 10 10, move;
     }
 
     html,
@@ -21,10 +54,34 @@
       overflow: hidden;
       font-family: Arial, sans-serif;
       background: #111;
-      cursor: url("../img/asseti/cursor.png") 16 16, auto;
+      cursor: var(--cursor-default);
       -webkit-touch-callout: none;
       touch-action: manipulation;
     }
+
+    body,
+    body * {
+      cursor: var(--cursor-default) !important;
+    }
+
+    button:not(:disabled), a, select, [role="button"], .tankCard, .modeCard, .nationTab, .oiEventCard {
+      cursor: var(--cursor-pointer) !important;
+    }
+
+    button:disabled, [aria-disabled="true"], .modeCard.locked, .tankCard.future {
+      cursor: var(--cursor-disabled) !important;
+    }
+
+    input[type="text"], input[type="search"], input[type="number"], textarea, [contenteditable="true"] {
+      cursor: var(--cursor-text) !important;
+    }
+
+    .cursor-grab { cursor: var(--cursor-grab) !important; }
+    .cursor-grabbing { cursor: var(--cursor-grabbing) !important; }
+    .cursor-wait { cursor: var(--cursor-wait) !important; }
+    .cursor-move { cursor: var(--cursor-move) !important; }
+    .cursor-not-allowed { cursor: var(--cursor-not-allowed) !important; }
+    body.is-grabbing, body.is-grabbing * { cursor: var(--cursor-grabbing) !important; }
 
     img,
     canvas,
@@ -202,6 +259,17 @@
       line-height: 1.25;
     }
 
+    .contractTitle {
+      color: #f3d248;
+      font-weight: 800;
+    }
+
+    .contractDescription {
+      margin-top: 5px;
+      color: #fff;
+      line-height: 1.25;
+    }
+
     .battlePassActions {
       display: grid;
       grid-template-columns: minmax(180px, 1fr) 180px;
@@ -224,10 +292,10 @@
 
     .oiEventCard {
       position: relative;
-      min-height: clamp(250px, 34vh, 390px);
+      min-height: clamp(500px, 56vh, 620px);
       overflow: hidden;
       border: 3px solid #b78b3c;
-      background-image: linear-gradient(90deg, rgba(4, 12, 16, 0.98) 0%, rgba(4, 12, 16, 0.88) 38%, rgba(4, 12, 16, 0.12) 76%), url("../img/flagi/japanese-empire.png");
+      background-image: linear-gradient(90deg, rgba(4, 12, 16, 0.98) 0%, rgba(4, 12, 16, 0.88) 38%, rgba(4, 12, 16, 0.12) 76%), url("../img/asseti/winter-budapest-event.png");
       background-position: center;
       background-size: cover;
       box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.62), 0 14px 34px rgba(0, 0, 0, 0.38);
@@ -246,7 +314,7 @@
       position: relative;
       z-index: 1;
       width: min(590px, 62%);
-      padding: clamp(24px, 4vw, 54px);
+      padding: clamp(26px, 3vw, 44px);
       font-family: Tahoma, Arial, sans-serif;
     }
 
@@ -301,6 +369,37 @@
       font: 700 13px Tahoma, Arial, sans-serif;
     }
 
+    .oiEventStageSummary {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .oiEventStageSummaryItem {
+      display: grid;
+      gap: 4px;
+      min-height: 78px;
+      padding: 9px 10px;
+      border: 1px solid rgba(226, 184, 93, 0.48);
+      background: rgba(0, 0, 0, 0.56);
+      color: #d7dedc;
+      font: 600 11px/1.3 Tahoma, Arial, sans-serif;
+    }
+
+    .oiEventStageSummaryItem strong { color: #fff1c4; font-size: 12px; }
+    .oiEventStageSummaryItem small { color: #f0c766; font-size: 10px; }
+    .oiEventStageSummaryItem.claimed { border-color: #55bd73; }
+
+    .oiEventOffers {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-left: 3px solid #b78b3c;
+      background: rgba(0, 0, 0, 0.52);
+      color: #e7e0c7;
+      font: 600 12px/1.35 Tahoma, Arial, sans-serif;
+    }
+
     .oiEventPrimaryButton,
     .oiEventBackButton,
     .oiEventStageButton {
@@ -350,7 +449,7 @@
       align-items: flex-end;
       overflow: hidden;
       border: 3px solid #8c713e;
-      background-image: linear-gradient(90deg, rgba(3, 10, 14, 0.97), rgba(3, 10, 14, 0.58) 48%, rgba(3, 10, 14, 0.08)), linear-gradient(0deg, rgba(3, 10, 14, 0.9), transparent 52%), url("../img/flagi/japanese-empire.png");
+      background-image: linear-gradient(90deg, rgba(3, 10, 14, 0.97), rgba(3, 10, 14, 0.58) 48%, rgba(3, 10, 14, 0.08)), linear-gradient(0deg, rgba(3, 10, 14, 0.9), transparent 52%), url("../img/asseti/winter-budapest-event.png");
       background-position: center;
       background-size: cover;
       box-shadow: inset 0 0 100px rgba(0, 0, 0, 0.54);
@@ -787,6 +886,10 @@
       visibility: hidden;
     }
 
+    #screenOverlay.containerPreviewActive #overlayContent {
+      visibility: hidden;
+    }
+
     #screenOverlay.containerOpeningActive {
       background: transparent;
     }
@@ -1080,6 +1183,420 @@
 
     .storeContainerCard {
       min-width: 0;
+      cursor: pointer;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .storeContainerCard:hover,
+    .storeContainerCard:focus-visible {
+      transform: translateY(-3px);
+      border-color: #f3d248;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35), inset 0 0 28px rgba(243, 210, 72, 0.12);
+      outline: none;
+    }
+
+    .containerPreviewOverlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(16px, 4vw, 54px);
+      background: rgba(4, 5, 7, 0.82);
+      z-index: 80;
+    }
+
+    .containerPreviewPanel {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(420px, 0.9fr) minmax(560px, 1.1fr);
+      width: min(1320px, 94vw);
+      max-height: min(760px, 90vh);
+      min-height: min(680px, 82vh);
+      overflow: hidden;
+      border: 3px solid #f3d248;
+      background: linear-gradient(135deg, rgba(29, 34, 40, 0.98), rgba(13, 15, 18, 0.98));
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72), inset 0 0 55px rgba(243, 210, 72, 0.08);
+    }
+
+    .containerPreviewClose {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 2;
+      width: 42px;
+      height: 42px;
+      border: 2px solid #f3d248;
+      background: rgba(0, 0, 0, 0.48);
+      color: #f3d248;
+      font-size: 30px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .containerPreviewVisual {
+      position: relative;
+      min-height: 560px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 44%, rgba(243, 210, 72, 0.2), rgba(44, 50, 56, 0.72) 42%, rgba(8, 9, 11, 0.94));
+      border-right: 2px solid rgba(243, 210, 72, 0.42);
+    }
+
+    .containerPreviewVisual::after {
+      content: "";
+      position: absolute;
+      left: 14%;
+      right: 14%;
+      bottom: 13%;
+      height: 13%;
+      background: radial-gradient(ellipse, rgba(0, 0, 0, 0.65), transparent 70%);
+      pointer-events: none;
+    }
+
+    .containerPreviewVisual .storeContainerScene {
+      width: min(580px, 100%);
+      height: 430px;
+      transform: scale(0.92);
+    }
+
+    .containerPreviewImage {
+      position: relative;
+      z-index: 1;
+      width: 96%;
+      max-height: 96%;
+      object-fit: contain;
+      filter: drop-shadow(0 24px 22px rgba(0, 0, 0, 0.7));
+    }
+
+    .containerPreviewDetails {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 8px;
+      min-width: 0;
+      min-height: 0;
+      overflow-y: auto;
+      padding: clamp(26px, 3vw, 44px);
+    }
+
+    .containerPreviewDetails .storeTitle {
+      color: #f3d248;
+      font-size: clamp(28px, 3vw, 48px);
+      text-transform: uppercase;
+    }
+
+    .containerPreviewDetails .storeText {
+      font-size: clamp(15px, 1.25vw, 20px);
+    }
+
+    .containerPreviewRewardTitle {
+      margin-top: 8px;
+      color: #f3d248;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .containerPreviewRewardGrid {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(96px, 118px);
+      grid-template-rows: 66px;
+      gap: 8px;
+      min-width: 0;
+      height: 76px;
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 3px;
+    }
+
+    .containerPreviewRewardCard {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      aspect-ratio: 16 / 9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border: 2px solid rgba(243, 210, 72, 0.44);
+      background: linear-gradient(145deg, rgba(73, 78, 81, 0.9), rgba(16, 18, 19, 0.94));
+      color: #f0f0e5;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .containerPreviewRewardCard .tankSlot {
+      width: 100%;
+      height: 100%;
+      aspect-ratio: 16 / 9;
+    }
+
+    .containerPreviewRewardCard .tankCard {
+      min-height: 0;
+      height: 100%;
+      border: 0;
+      background: transparent;
+      background-size: cover;
+      background-position: center;
+    }
+
+    .containerPreviewRewardCard .tankName,
+    .containerPreviewRewardCard .tankLevel {
+      font-size: 10px;
+    }
+
+    .containerPreviewRewardChance {
+      position: absolute;
+      right: 4px;
+      bottom: 3px;
+      z-index: 3;
+      padding: 2px 4px;
+      background: rgba(0, 0, 0, 0.75);
+      color: #f3d248;
+      font-size: 11px;
+    }
+
+    .containerPreviewResourceReward {
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .containerPreviewRewardIcon {
+      width: 62px;
+      height: 62px;
+      object-fit: contain;
+      display: grid;
+      place-items: center;
+    }
+
+    .containerPreviewDetails .storeContainerActions {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      margin-top: auto;
+      flex: 0 0 auto;
+      padding-bottom: 2px;
+    }
+
+    .containerPreviewDetails .storeContainerActions .storeActionButton {
+      flex: 0 0 min(250px, 48%);
+      min-height: 42px;
+      padding: 4px 8px;
+      font-size: clamp(13px, 1vw, 16px);
+      line-height: 1.15;
+    }
+
+    .containerPreviewVisual .storeContainer3d {
+      width: 210px;
+      height: 144px;
+      transform: rotateX(-20deg) rotateY(34deg) rotateZ(-2deg);
+      filter: drop-shadow(0 24px 18px rgba(0, 0, 0, 0.7));
+    }
+
+    .containerPreviewVisual .storeContainerFace {
+      border-width: 4px;
+      background: linear-gradient(145deg, #756d50 0%, #514b37 46%, #242821 100%);
+      box-shadow: inset 8px 8px 18px rgba(255, 255, 255, 0.12), inset -12px -12px 22px rgba(0, 0, 0, 0.34);
+    }
+
+    .containerPreviewVisual .storeContainerFront,
+    .containerPreviewVisual .storeContainerBack {
+      width: 210px;
+      height: 144px;
+    }
+
+    .containerPreviewVisual .storeContainerFront {
+      transform: translateZ(64px);
+    }
+
+    .containerPreviewVisual .storeContainerBack {
+      transform: rotateY(180deg) translateZ(64px);
+    }
+
+    .containerPreviewVisual .storeContainerRight,
+    .containerPreviewVisual .storeContainerLeft {
+      width: 128px;
+      height: 144px;
+      left: 41px;
+    }
+
+    .containerPreviewVisual .storeContainerRight {
+      transform: rotateY(90deg) translateZ(105px);
+    }
+
+    .containerPreviewVisual .storeContainerLeft {
+      transform: rotateY(-90deg) translateZ(105px);
+    }
+
+    .containerPreviewVisual .storeContainerBottom {
+      width: 210px;
+      height: 128px;
+      top: 8px;
+      transform: rotateX(-90deg) translateZ(72px);
+    }
+
+    .containerPreviewVisual .storeContainerLid {
+      left: -10px;
+      top: -24px;
+      width: 230px;
+      height: 50px;
+      border-width: 4px;
+      transform: rotateX(0deg) translateZ(70px);
+      background: linear-gradient(145deg, #a09059, #51492f 52%, #25291f);
+      box-shadow: inset 8px 7px 15px rgba(255, 255, 255, 0.16), inset -12px -10px 18px rgba(0, 0, 0, 0.42);
+    }
+
+    .containerPreviewVisual .storeContainerFront::before,
+    .containerPreviewVisual .storeContainerRight::before,
+    .containerPreviewVisual .storeContainerLid::before {
+      content: "";
+      position: absolute;
+      inset: 14px;
+      border: 2px solid rgba(243, 210, 72, 0.42);
+      background: repeating-linear-gradient(135deg, transparent 0 14px, rgba(0, 0, 0, 0.12) 15px 17px);
+      pointer-events: none;
+    }
+
+    .containerPreviewVisual .storeContainerFront {
+      background: linear-gradient(145deg, #8a805d 0%, #5b553e 42%, #292d23 100%);
+    }
+
+    .containerPreviewVisual .storeContainerRight {
+      background: linear-gradient(90deg, #514a35 0%, #272a21 100%);
+    }
+
+    .containerPreviewVisual .storeContainerLeft {
+      background: linear-gradient(270deg, #6d6548 0%, #292d23 100%);
+    }
+
+    .containerPreviewVisual .storeContainerFront::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: 18px;
+      width: 42px;
+      height: 22px;
+      transform: translateX(-50%);
+      border: 4px solid #171812;
+      border-radius: 5px;
+      background: linear-gradient(135deg, #f3d248 0 22%, #6b5d25 23% 78%, #171812 79%);
+      box-shadow: 0 0 0 3px rgba(243, 210, 72, 0.3);
+    }
+
+    .containerPreviewVisual .storeContainerRight::after {
+      content: "";
+      position: absolute;
+      right: 14px;
+      top: 20px;
+      width: 8px;
+      height: 92px;
+      border-left: 3px solid rgba(243, 210, 72, 0.62);
+      border-right: 3px solid rgba(0, 0, 0, 0.4);
+    }
+
+    .containerPreviewVisual .storeContainerLid::before {
+      inset: 8px 12px;
+    }
+
+    @media (max-width: 760px) {
+      .containerPreviewPanel {
+        grid-template-columns: 1fr;
+        width: min(680px, 94vw);
+        max-height: 92vh;
+        overflow-y: auto;
+      }
+
+      .containerPreviewVisual {
+        min-height: 360px;
+        border-right: 0;
+        border-bottom: 2px solid rgba(243, 210, 72, 0.42);
+      }
+
+      .containerPreviewVisual .storeContainerScene {
+        height: 290px;
+        transform: scale(0.72);
+      }
+
+      .containerPreviewDetails {
+        padding: 24px;
+      }
+
+      .containerPreviewRewardGrid {
+        height: 76px;
+      }
+    }
+
+    .giftContainerCard {
+      position: relative;
+      overflow: hidden;
+      border-color: #a51d1d;
+      background: linear-gradient(135deg, rgba(92, 10, 10, 0.92), rgba(18, 18, 18, 0.94) 62%);
+      box-shadow: inset 0 0 34px rgba(255, 31, 31, 0.18);
+    }
+
+    .giftContainerCard > :not(.storeGiftImage) {
+      position: relative;
+      z-index: 1;
+    }
+
+    .storeGiftImage {
+      position: absolute;
+      z-index: 0;
+      top: 18px;
+      right: 22px;
+      width: 88px;
+      height: 88px;
+      object-fit: contain;
+      image-rendering: pixelated;
+      filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.65));
+    }
+
+    .nexorBundlePanel {
+      position: relative;
+      grid-column: 1 / -1;
+      min-height: 300px;
+      overflow: hidden;
+      padding: clamp(24px, 3vw, 42px);
+      background: linear-gradient(90deg, rgba(18, 18, 18, 0.98) 0%, rgba(18, 18, 18, 0.9) 45%, rgba(18, 18, 18, 0.38) 100%), #121212;
+      border-color: #7d1717;
+      box-shadow: inset 0 0 60px rgba(255, 31, 31, 0.12);
+    }
+
+    .nexorBundlePanel > :not(.nexorBundleImage) {
+      position: relative;
+      z-index: 1;
+      width: min(620px, 58%);
+    }
+
+    .nexorBundlePanel .storeTitle {
+      font-size: clamp(30px, 3vw, 52px);
+      text-transform: uppercase;
+      text-shadow: 0 3px 12px #000;
+    }
+
+    .nexorBundlePanel .storeText {
+      font-size: clamp(15px, 1.25vw, 21px);
+    }
+
+    .nexorBundleImage {
+      position: absolute;
+      z-index: 0;
+      right: 2%;
+      bottom: 4%;
+      width: min(720px, 54%);
+      max-height: 82%;
+      object-fit: contain;
+      object-position: center;
+      transform: rotate(-3deg);
+      filter: drop-shadow(0 18px 16px rgba(0, 0, 0, 0.8));
     }
 
     .storeContainerActions {
@@ -2199,6 +2716,15 @@
       accent-color: #ff1f1f;
     }
 
+    .settingsLanguageSelect {
+      min-width: 190px;
+      border: 2px solid #111;
+      background: #252525;
+      color: #f1f1f1;
+      padding: 8px;
+      font: inherit;
+    }
+
     .settingsCheckbox {
       width: 26px;
       height: 26px;
@@ -2437,10 +2963,6 @@
       z-index: 2;
     }
 
-    #tankBar::-webkit-scrollbar {
-      display: none;
-    }
-
     #searchSlot {
       position: absolute;
       left: 0;
@@ -2500,14 +3022,95 @@
       font-weight: 700;
     }
 
-    .tankFilterField select {
+    .customTankSelect {
+      position: relative;
+      min-width: 0;
+    }
+
+    .customTankSelectTrigger {
       min-width: 0;
       height: 32px;
+      width: 100%;
       border: 3px solid #000;
       background: #211f19;
       color: #f3d248;
       font: inherit;
+      font-weight: 700;
+      text-align: left;
       outline: none;
+    }
+
+    .customTankSelectTrigger::after {
+      content: "▾";
+      float: right;
+      color: #d8f33e;
+    }
+
+    .customTankSelect.open .customTankSelectTrigger::after {
+      content: "▴";
+    }
+
+    .customTankSelectMenu {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: auto;
+      bottom: calc(100% + 3px);
+      max-height: min(240px, 40vh);
+      padding: 4px;
+      border: 3px solid #000;
+      background: #211f19;
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.55);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-color: #d8f33e #111;
+      scrollbar-width: thin;
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(4px);
+      transition: opacity 120ms ease, transform 120ms ease, visibility 120ms ease;
+      z-index: 2;
+    }
+
+    .customTankSelect.open .customTankSelectMenu {
+      visibility: visible;
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    .customTankSelectMenu::-webkit-scrollbar {
+      width: 10px;
+    }
+
+    .customTankSelectMenu::-webkit-scrollbar-track {
+      background: #111;
+    }
+
+    .customTankSelectMenu::-webkit-scrollbar-thumb {
+      border: 2px solid #111;
+      border-radius: 6px;
+      background: #d8f33e;
+    }
+
+    .customTankSelectOption {
+      display: block;
+      width: 100%;
+      min-height: 30px;
+      padding: 4px 7px;
+      border: 0;
+      background: transparent;
+      color: #f3d248;
+      font: inherit;
+      font-weight: 700;
+      text-align: left;
+    }
+
+    .customTankSelectOption:hover,
+    .customTankSelectOption[aria-selected="true"] {
+      background: #4a472d;
+      color: #d8f33e;
     }
 
     .tankFilterReset {
@@ -2671,20 +3274,21 @@
       }
 
       .oiEventCard {
-        background-image: linear-gradient(0deg, rgba(4, 12, 16, 0.96), rgba(4, 12, 16, 0.24)), url("../img/flagi/japanese-empire.png");
+        min-height: 620px;
+        background-image: linear-gradient(0deg, rgba(4, 12, 16, 0.96), rgba(4, 12, 16, 0.24)), url("../img/asseti/winter-budapest-event.png");
         background-position: 64% center;
       }
 
       .oiEventCardContent,
       .oiEventHeroContent {
         width: auto;
-        padding: 22px;
+        padding: 22px 18px 26px;
       }
 
       .oiEventHero {
         min-height: 520px;
         align-items: flex-end;
-        background-image: linear-gradient(0deg, rgba(3, 10, 14, 0.98) 0%, rgba(3, 10, 14, 0.24) 72%), url("../img/flagi/japanese-empire.png");
+        background-image: linear-gradient(0deg, rgba(3, 10, 14, 0.98) 0%, rgba(3, 10, 14, 0.24) 72%), url("../img/asseti/winter-budapest-event.png");
         background-position: 62% center;
       }
 
@@ -2692,8 +3296,28 @@
         font-size: clamp(38px, 12vw, 62px);
       }
 
+      .oiEventStageSummary {
+        grid-template-columns: 1fr;
+      }
+
       .oiEventFinalReward {
         grid-template-columns: 1fr;
+      }
+
+      .nexorBundlePanel {
+        min-height: 390px;
+      }
+
+      .nexorBundlePanel > :not(.nexorBundleImage) {
+        width: 100%;
+      }
+
+      .nexorBundleImage {
+        right: -16%;
+        bottom: 2%;
+        width: 92%;
+        max-height: 58%;
+        opacity: 0.48;
       }
     }
 
@@ -2759,7 +3383,7 @@
   font-weight: 1000;
   line-height: 1;
 }
-.tankCard > .tankMasteryBadge { position: absolute; right: 7px; top: 7px; margin: 0; }
+.tankCard > .tankMasteryBadge { position: absolute; right: 7px; top: 7px; z-index: 10; margin: 0; pointer-events: none; }
 .tankMasteryBadge.second { background: linear-gradient(145deg, #8b9398, #343a3e); }
 .tankMasteryBadge.first { background: linear-gradient(145deg, #d1a94c, #62481d); }
 .tankMasteryBadge.master { color: #201807; border-color: #fff0a5; background: linear-gradient(145deg, #fff3a0, #d98b1f); box-shadow: 0 0 14px rgba(255,190,58,.7); }

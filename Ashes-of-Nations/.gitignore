@@ -1,2 +1,9 @@
 .android-sdk/
 .jdk21/
+.tool-cache/
+data/ghsl_population_2020.zip
+data/GHS_POP_E2020_GLOBE_R2023A_54009_1000_V1_0.tif
+data/ghsl_population_2025.zip
+data/GHS_POP_E2025_GLOBE_R2023A_54009_1000_V1_0.tif
+data/geonames-cities1000.zip
+data/cities1000.txt

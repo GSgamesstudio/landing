@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tanks Wars — редактор карт</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0f1416; --panel:#1b2427; --panel2:#233034; --line:#3b4a4d; --accent:#e0b45d; --muted:#8e9b9d; }
+    * { box-sizing:border-box; }
+    body { margin:0; font:14px Segoe UI,Arial,sans-serif; background:var(--bg); color:#e8eeee; overflow:hidden; }
+    header { height:54px; display:flex; align-items:center; gap:7px; padding:8px 12px; background:linear-gradient(180deg,#182124,#0d1112); border-bottom:1px solid var(--line); box-shadow:0 4px 18px #0007; }
+    header strong { color:var(--accent); margin-right:10px; }
+    button, input, select { color:inherit; background:#293336; border:1px solid #506064; border-radius:5px; padding:6px 8px; }
+    button { cursor:pointer; } button:hover { border-color:var(--accent); } button.active { background:#765a2b; border-color:var(--accent); }
+    main { height:calc(100vh - 54px); display:grid; grid-template-columns:226px 1fr 286px; }
+    aside { background:linear-gradient(180deg,var(--panel),#151d1f); padding:12px; overflow:auto; border-right:1px solid var(--line); }
+    aside.right { border-right:0; border-left:1px solid var(--line); }
+    h3 { font-size:12px; color:#b9c7c8; text-transform:uppercase; letter-spacing:.08em; margin:5px 0 8px; }
+    .tools { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+    .tools button { min-height:34px; }
+    .group { border-top:1px solid var(--line); margin-top:14px; padding-top:10px; }
+    .section-title { display:flex; justify-content:space-between; align-items:center; }
+    .mini { padding:3px 7px; font-size:12px; }
+    .object-list { max-height:230px; overflow:auto; display:grid; gap:4px; }
+    .object-item { display:flex; justify-content:space-between; gap:5px; padding:6px 7px; border:1px solid transparent; border-radius:4px; background:#172022; color:#c7d1d1; cursor:pointer; }
+    .object-item:hover,.object-item.selected { border-color:var(--accent); background:#3a3324; }
+    .object-item small { color:var(--muted); }
+    .layers { display:grid; grid-template-columns:1fr 1fr; gap:4px; font-size:12px; color:#becaca; }
+    .layers label { margin:0; padding:4px; background:#172022; border-radius:4px; }
+    label { display:block; color:#b9c7c8; font-size:12px; margin:8px 0 3px; }
+    input[type=number], input[type=text], select { width:100%; }
+    .hint { color:#8e9b9d; font-size:12px; line-height:1.4; }
+    #viewport { position:relative; overflow:hidden; background:#9caeb0; box-shadow:inset 0 0 60px #0005; }
+    canvas { display:block; width:100%; height:100%; cursor:crosshair; }
+    #status { position:absolute; left:10px; bottom:10px; padding:5px 8px; background:#111a1ccc; border:1px solid #536265; border-radius:4px; pointer-events:none; }
+    .row { display:flex; gap:6px; } .row > * { flex:1; }
+    .danger { color:#ffaaa0; }
+    textarea { width:100%; min-height:120px; resize:vertical; color:#e8eeee; background:#111719; border:1px solid #506064; border-radius:4px; padding:7px; font:11px Consolas,monospace; }
+  </style>
+</head>
+<body>
+<header>
+  <strong>РЕДАКТОР КАРТ TANKS WARS</strong>
+  <button id="newMap">Новая</button><button id="seedMap">Budapest</button>
+  <button id="undo" title="Ctrl+Z">↶</button><button id="redo" title="Ctrl+Y">↷</button><button id="fitMap">Вписать</button>
+  <button id="saveMap">Сохранить JSON</button><button id="loadMap">Загрузить JSON</button>
+  <input id="fileInput" type="file" accept="application/json" hidden>
+  <button id="exportMap">Экспорт details</button>
+  <button id="referenceButton">Подложка карты</button><input id="referenceInput" type="file" accept="image/*" hidden>
+  <span class="hint" id="zoomLabel">100%</span><span class="hint" id="dirtyLabel"></span>
+</header>
+<main>
+  <aside>
+    <h3>Инструменты</h3>
+    <div class="tools" id="tools">
+      <button data-tool="select" class="active">Выбор</button><button data-tool="building">Здание</button>
+      <button data-tool="road">Дорога</button><button data-tool="river">Река</button>
+      <button data-tool="bridge">Мост</button><button data-tool="poi">Ориентир</button>
+      <button data-tool="tree">Дерево</button><button data-tool="crater">Воронка</button>
+      <button data-tool="wreck">Обломки</button><button data-tool="erase">Удаление</button>
+    </div>
+    <div class="group">
+      <h3>Полотно</h3>
+      <div class="row"><label>Ширина<input id="mapWidth" type="number" value="4200"></label><label>Высота<input id="mapHeight" type="number" value="2800"></label></div>
+      <label><input id="grid" type="checkbox" checked> Сетка</label>
+      <label><input id="snap" type="checkbox" checked> Привязка к сетке</label>
+      <label>Шаг сетки<input id="gridSize" type="number" value="100" min="10" step="10"></label>
+      <label><input id="referenceVisible" type="checkbox" checked> Показывать подложку</label>
+      <label>Прозрачность подложки<input id="referenceOpacity" type="range" min="0" max="100" value="42"></label>
+    </div>
+    <div class="group">
+      <h3>Слои</h3>
+      <div class="layers">
+        <label><input data-layer="building" type="checkbox" checked> Здания</label><label><input data-layer="road" type="checkbox" checked> Дороги</label>
+        <label><input data-layer="river" type="checkbox" checked> Реки</label><label><input data-layer="bridge" type="checkbox" checked> Мосты</label>
+        <label><input data-layer="poi" type="checkbox" checked> Ориентиры</label><label><input data-layer="tree" type="checkbox" checked> Декор</label>
+      </div>
+    </div>
+    <div class="group hint">
+      ЛКМ — поставить объект или начать линию.<br>
+      Для дороги/реки кликай точки, Enter завершает линию.<br>
+      Выбор: перетаскивание объекта. Колесо — масштаб, средняя кнопка — панорама.<br>
+      Delete удаляет выбранное. Ctrl+S сохраняет проект.
+    </div>
+  </aside>
+  <section id="viewport"><canvas id="map"></canvas><div id="status">x: 0, y: 0</div></section>
+  <aside class="right">
+    <h3>Выбранный объект</h3>
+    <div id="emptyProps" class="hint">Выбери объект на карте.</div>
+    <div id="props" hidden>
+      <label>Тип<input id="propType" type="text" disabled></label>
+      <label>Название<input id="propName" type="text"></label>
+      <div class="row"><label>X<input id="propX" type="number"></label><label>Y<input id="propY" type="number"></label></div>
+      <div class="row"><label>Ширина<input id="propW" type="number"></label><label>Высота<input id="propH" type="number"></label></div>
+      <label>Поворот<input id="propAngle" type="number" step="0.01"></label>
+      <label>Состояние<select id="propState"><option value="intact">Целое</option><option value="damaged">Повреждено</option><option value="destroyed">Разрушено</option></select></label>
+      <button id="applyProps">Применить</button> <button id="deleteObject" class="danger">Удалить</button>
+    </div>
+    <div class="group">
+      <h3>Проект</h3>
+      <div id="objectCount" class="hint">Объектов: 0</div>
+      <label>Название карты<input id="mapName" type="text" value="budapest_winter"></label>
+      <label>Цвет земли<input id="ground" type="text" value="#b7c2c3"></label>
+      <button id="copyJson">Скопировать JSON</button>
+      <textarea id="jsonPreview" readonly></textarea>
+    </div>
+    <div class="group">
+      <div class="section-title"><h3>Объекты</h3><button id="duplicateObject" class="mini">Дублировать</button></div>
+      <div id="objectList" class="object-list"></div>
+    </div>
+  </aside>
+</main>
+<script>
+(() => {
+  const canvas = document.querySelector('#map'), ctx = canvas.getContext('2d');
+  const viewport = document.querySelector('#viewport');
+  const state = { mapWidth:4200, mapHeight:2800, ground:'#b7c2c3', objects:[], tool:'select', selected:null, line:null, zoom:.22, panX:0, panY:0, dragging:null, panning:null, history:[], future:[], dirty:false, reference:null };
+  const $ = (id) => document.getElementById(id);
+  const colors = { building:'#c9c3a9', road:'#b66e58', river:'#91b9b6', bridge:'#9a765f', poi:'#a64f43', tree:'#668b65', crater:'#9a7359', wreck:'#6a6658', island:'#83a477' };
+  const snap = (v) => $('snap').checked ? Math.round(v / Number($('gridSize').value || 100)) * Number($('gridSize').value || 100) : v;
+  const resize = () => { const r=viewport.getBoundingClientRect(), d=devicePixelRatio||1; canvas.width=r.width*d; canvas.height=r.height*d; canvas.style.width=r.width+'px'; canvas.style.height=r.height+'px'; ctx.setTransform(d,0,0,d,0,0); draw(); };
+  const screenToWorld = (e) => { const r=canvas.getBoundingClientRect(); return { x:(e.clientX-r.left-canvas.clientWidth/2-state.panX)/state.zoom+state.mapWidth/2, y:(e.clientY-r.top-canvas.clientHeight/2-state.panY)/state.zoom+state.mapHeight/2 }; };
+  const worldToScreen = (x,y) => ({ x:canvas.clientWidth/2+state.panX+(x-state.mapWidth/2)*state.zoom, y:canvas.clientHeight/2+state.panY+(y-state.mapHeight/2)*state.zoom });
+  let nextId=1;
+  const make = (type,p) => ({ id:'object-'+(nextId++), type, name:type, x:snap(p.x), y:snap(p.y), w:type==='tree'||type==='crater'?80:240, h:type==='tree'||type==='crater'?80:150, angle:0, state:type==='building'?'damaged':'intact', points:null });
+  const objectAt = (p) => [...state.objects].reverse().find(o => { if(o.points) return false; return Math.abs(p.x-o.x)<=o.w/2+25 && Math.abs(p.y-o.y)<=o.h/2+25; });
+  function drawGrid() { if(!$('grid').checked) return; ctx.save(); ctx.strokeStyle='rgba(45,65,67,.16)'; ctx.lineWidth=1; const step=Number($('gridSize').value||100)*state.zoom; if(step<8){ctx.restore();return;} const a=worldToScreen(0,0), b=worldToScreen(state.mapWidth,state.mapHeight); for(let x=a.x%step;x<canvas.clientWidth;x+=step){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,canvas.clientHeight);ctx.stroke();} for(let y=a.y%step;y<canvas.clientHeight;y+=step){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.clientWidth,y);ctx.stroke();} ctx.restore(); }
+  function drawObject(o) { const layerInput=document.querySelector('input[data-layer="'+o.type+'"]'); if(layerInput&&!layerInput.checked)return; const p=worldToScreen(o.x,o.y), w=o.w*state.zoom, h=o.h*state.zoom; ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(o.angle||0); ctx.globalAlpha=o.state==='destroyed'?.66:1;
+    if(o.type==='road'||o.type==='river'){ const pts=o.points.map(q=>worldToScreen(q.x,q.y)); ctx.translate(-p.x,-p.y); ctx.lineCap='round'; ctx.lineJoin='round'; ctx.strokeStyle=o.type==='river'?'#91b9b6':'#b66e58'; ctx.lineWidth=o.w*state.zoom; ctx.beginPath(); pts.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.stroke(); if(o.type==='road'){ctx.strokeStyle='rgba(246,226,190,.86)';ctx.lineWidth=Math.max(2,4*state.zoom);ctx.setLineDash([22,26]);ctx.stroke();} ctx.restore();return; }
+    if(o.type==='island'){const pts=o.points.map(q=>worldToScreen(q.x,q.y));ctx.translate(-p.x,-p.y);ctx.fillStyle='#6f8d62';ctx.strokeStyle='#38513b';ctx.lineWidth=5;ctx.beginPath();pts.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='rgba(41,78,47,.55)';for(let i=0;i<18;i++){const q=pts[i%pts.length];ctx.beginPath();ctx.arc(q.x+(i%4)*18,q.y+(i%5)*13,8,0,Math.PI*2);ctx.fill();}ctx.restore();return;}
+    ctx.fillStyle=colors[o.type]||'#777'; ctx.strokeStyle=o.id===state.selected?'#d27635':'#69675a'; ctx.lineWidth=o.id===state.selected?4:2;
+    if(o.type==='tree'){ctx.fillStyle='#31583a';ctx.beginPath();ctx.arc(0,0,w*.35,0,Math.PI*2);ctx.fill();ctx.fillStyle='#203c2b';ctx.fillRect(-w*.06,0,w*.12,h*.35);}
+    else if(o.type==='crater'){ctx.fillStyle='#39342d';ctx.beginPath();ctx.ellipse(0,0,w*.5,h*.4,0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#85705a';ctx.beginPath();ctx.ellipse(0,0,w*.27,h*.18,0,0,Math.PI*2);ctx.fill();}
+    else if(o.type==='wreck'){ctx.fillStyle='#292b29';ctx.fillRect(-w/2,-h/2,w,h);ctx.stroke();ctx.strokeStyle='#8b7049';ctx.beginPath();ctx.moveTo(-w*.4,-h*.35);ctx.lineTo(w*.35,h*.3);ctx.moveTo(w*.2,-h*.4);ctx.lineTo(-w*.3,h*.35);ctx.stroke();}
+    else {ctx.fillRect(-w/2,-h/2,w,h);ctx.strokeRect(-w/2,-h/2,w,h); if(o.type==='building'){ctx.strokeStyle='rgba(115,105,82,.38)';for(let x=-w/2+12;x<w/2;x+=22){ctx.beginPath();ctx.moveTo(x,-h/2+4);ctx.lineTo(x,h/2-4);ctx.stroke();} if(o.state!=='intact'){ctx.fillStyle='rgba(120,83,64,.5)';ctx.fillRect(-w*.2,-h*.2,w*.4,h*.38);}} if(o.type==='bridge'){ctx.fillStyle='#9a765f';ctx.fillRect(-w/2,-h*.14,w,h*.28);}}
+    if(o.type==='poi'){ctx.fillStyle='#f4d27a';ctx.beginPath();ctx.arc(0,0,Math.min(w,h)*.28,0,Math.PI*2);ctx.fill();ctx.fillStyle='#332919';ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.fillText(o.name||'POI',0,4);}
+    ctx.restore(); }
+  function drawReference(){if(!state.reference||!$('referenceVisible').checked)return;const tl=worldToScreen(0,0),br=worldToScreen(state.mapWidth,state.mapHeight);ctx.save();ctx.globalAlpha=Number($('referenceOpacity').value)/100;ctx.imageSmoothingEnabled=false;ctx.drawImage(state.reference,tl.x,tl.y,br.x-tl.x,br.y-tl.y);ctx.restore();}
+  function draw(){ ctx.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);ctx.fillStyle=state.ground;ctx.fillRect(0,0,canvas.clientWidth,canvas.clientHeight); const tl=worldToScreen(0,0), br=worldToScreen(state.mapWidth,state.mapHeight);ctx.fillStyle='rgba(245,250,250,.22)';ctx.fillRect(tl.x,tl.y,br.x-tl.x,br.y-tl.y);drawReference();drawGrid();state.objects.forEach(drawObject);if(state.line){ctx.strokeStyle=colors[state.line.type];ctx.lineWidth=(state.line.type==='river'?120:80)*state.zoom;ctx.lineCap='round';ctx.beginPath();state.line.points.forEach((q,i)=>{const p=worldToScreen(q.x,q.y);i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)});ctx.stroke();} $('objectCount').textContent='Объектов: '+state.objects.length; $('zoomLabel').textContent=Math.round(state.zoom*100)+'%'; $('dirtyLabel').textContent=state.dirty?'● изменено':''; $('jsonPreview').value=JSON.stringify(exportDetails(),null,2); const list=$('objectList');list.innerHTML='';state.objects.forEach(o=>{const item=document.createElement('div');item.className='object-item'+(o.id===state.selected?' selected':'');item.innerHTML='<span>'+o.name+'</span><small>'+o.type+'</small>';item.onclick=()=>select(o);list.appendChild(item);}); }
+  function exportDetails(){ const d={buildings:[],roads:[],rivers:[],bridges:[],pois:[],trees:[],craters:[],wrecks:[]};state.objects.forEach(o=>{if(o.type==='building')d.buildings.push([o.x,o.y,o.w,o.h,o.angle||0,o.state]);else if(o.type==='road')d.roads.push(o.points);else if(o.type==='river')d.rivers.push({width:o.w,points:o.points});else d[o.type==='bridge'?'bridges':o.type==='poi'?'pois':o.type==='tree'?'trees':o.type==='crater'?'craters':'wrecks'].push({x:o.x,y:o.y,width:o.w,height:o.h,name:o.name,state:o.state});});return d; }
+  function objectsFromDetails(d){
+    if(Array.isArray(d.objects)) return d.objects;
+    const result=[];
+    (d.buildings||[]).forEach((q,i)=>{const o=make('building',{x:q[0],y:q[1]});Object.assign(o,{w:q[2]||240,h:q[3]||150,angle:q[4]||0,state:q[5]||'damaged',name:'Здание '+(i+1)});result.push(o);});
+    (d.roads||[]).forEach((points,i)=>{const o=make('road',points[0]||{x:0,y:0});Object.assign(o,{points:points,w:90,name:'Улица '+(i+1)});result.push(o);});
+    (d.rivers||[]).forEach((river,i)=>{const points=river.points||river;const o=make('river',points[0]||{x:0,y:0});Object.assign(o,{points:points,w:river.width||120,name:'Река '+(i+1)});result.push(o);});
+    ['bridges','pois','trees','craters','wrecks'].forEach(type=>(d[type]||[]).forEach((item,i)=>{const objectType=type==='bridges'?'bridge':type.slice(0,-1);const o=make(objectType,{x:item.x||0,y:item.y||0});Object.assign(o,{w:item.width||o.w,h:item.height||o.h,name:item.name||type+' '+(i+1),state:item.state||'intact'});result.push(o);}));
+    return result;
+  }
+  function seed(){
+    state.objects=[];
+    [[420,420,300,170],[850,350,340,190],[1330,360,310,180],[2860,360,360,190],[3450,430,320,180],[2780,760,430,260],[1040,720,520,300],[3140,980,210,180],[1320,430,330,120],[430,920,330,190],[900,1120,300,170],[1390,1050,360,190],[3000,1280,360,190],[3520,1180,310,170],[380,1530,340,190],[820,1660,300,170],[1260,1570,330,180],[2920,1660,380,190],[3500,1740,300,170]].forEach((q,i)=>{const o=make('building',{x:q[0],y:q[1]});Object.assign(o,{w:q[2],h:q[3],name:'Квартал '+(i+1),state:i%3?'damaged':'destroyed'});state.objects.push(o);});
+    [[{x:-120,y:670},{x:520,y:690},{x:1120,y:760},{x:1660,y:820},{x:1910,y:950}],[{x:2180,y:930},{x:2600,y:820},{x:3200,y:700},{x:4320,y:690}],[{x:-120,y:1480},{x:560,y:1460},{x:1160,y:1430},{x:1770,y:1390},{x:1910,y:1370}],[{x:2190,y:1370},{x:2700,y:1390},{x:3320,y:1450},{x:4320,y:1480}]].forEach((points,i)=>{const o=make('road',points[0]);Object.assign(o,{points,w:90,name:'Улица '+(i+1)});state.objects.push(o);});
+    const river=make('river',{x:2040,y:0});Object.assign(river,{points:[{x:2040,y:-120},{x:2010,y:360},{x:2070,y:820},{x:2020,y:1280},{x:2080,y:1740},{x:2020,y:2200},{x:2070,y:2920}],w:250,name:'Дунай'});state.objects.push(river);
+    const bridge=make('bridge',{x:2050,y:1370});Object.assign(bridge,{w:920,h:150,name:'Цепной мост Сечени'});state.objects.push(bridge);select(null);
+  }
+  function seedReferenceCity(){
+    state.objects=[];
+    const distanceToSegment=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1)));const x=a.x+t*dx,y=a.y+t*dy;return Math.hypot(p.x-x,p.y-y);};
+    const addBuilding=(x,y,w,h,name,stateName='damaged')=>{let safeY=y;for(let pass=0;pass<8;pass++){const hit=state.objects.filter(item=>item.type==='road').some(road=>road.points.some((point,index)=>index>0&&distanceToSegment({x,y:safeY},road.points[index-1],point)<Math.max(w,h)*.48+34));if(!hit)break;safeY+=70;}const o=make('building',{x,y:safeY});Object.assign(o,{w,h,name,state:stateName});state.objects.push(o);};
+    const addRoad=(points,name,w=24)=>{const o=make('road',points[0]);Object.assign(o,{points,w,name});state.objects.push(o);};
+    // The visible fragment is composed around the Danube: Buda is organic,
+    // Pest is a regular city grid, and Margaret Island is the central green mass.
+    const island=make('island',{x:2165,y:690});Object.assign(island,{w:260,h:1320,name:'Остров Маргит',points:[{x:2135,y:40},{x:2225,y:70},{x:2270,y:300},{x:2250,y:570},{x:2275,y:850},{x:2240,y:1100},{x:2185,y:1330},{x:2110,y:1430},{x:2050,y:1250},{x:2065,y:1010},{x:2035,y:760},{x:2070,y:500},{x:2100,y:220}]});state.objects.push(island);
+    state.ground='#dfdbc5';$('ground').value=state.ground;
+    const river=make('river',{x:2200,y:0});Object.assign(river,{points:[{x:2200,y:-100},{x:2180,y:330},{x:2210,y:760},{x:2170,y:1180},{x:2210,y:1600},{x:2180,y:2050},{x:2210,y:2900}],w:700,name:'Дунай'});state.objects=[river,island];
+    // Margaret Bridge, its approaches, and the smaller north/south crossings.
+    addRoad([{x:1450,y:1430},{x:1770,y:1430},{x:2630,y:1430},{x:3050,y:1430}], 'Подходы к мосту Маргит', 34);
+    addRoad([{x:1520,y:330},{x:1900,y:330}], 'Северная набережная Буды', 30);
+    addRoad([{x:2500,y:330},{x:2850,y:330}], 'Северная набережная Пешта', 30);
+    addRoad([{x:1510,y:2220},{x:1900,y:2220}], 'Южная набережная Буды', 30);
+    addRoad([{x:2500,y:2220},{x:3100,y:2220}], 'Южная набережная Пешта', 30);
+    addRoad([{x:1610,y:0},{x:1610,y:500},{x:1610,y:1000},{x:1610,y:1500},{x:1610,y:2050},{x:1610,y:2800}], 'Будайская набережная', 32);
+    // Pest: straight streets and rectangular blocks from the source map.
+    [2850,3150,3450,3750,4050].forEach((x,i)=>addRoad([{x,y:120},{x,y:520},{x,y:950},{x,y:1380},{x,y:1840},{x,y:2300},{x,y:2800}], 'Улица Пешта '+(i+1), 22));
+    [420,700,980,1240,1690,1930,2180,2440].forEach((y,i)=>addRoad([{x:2580,y},{x:3000,y},{x:3450,y},{x:4200,y}], 'Поперечная улица '+(i+1), 22));
+    // Dense Pest blocks, deliberately small like the printed city plan.
+    [560,840,1110,1810,2055,2310,2600].forEach((y,row)=>{[2700,3000,3300,3600,3900].forEach((x,col)=>addBuilding(x,y,150+(col%2)*24,86+(row%3)*12,'Квартал Пешта '+(row*5+col+1),row%4?'intact':'damaged'));});
+    // Buda: curved roads, hillside blocks and park patches.
+    addRoad([{x:120,y:300},{x:500,y:300},{x:900,y:300},{x:1250,y:300},{x:1550,y:300}], 'Холмистая улица 1', 24);
+    addRoad([{x:100,y:650},{x:500,y:650},{x:900,y:650},{x:1300,y:650},{x:1600,y:650}], 'Холмистая улица 2', 24);
+    addRoad([{x:100,y:1000},{x:500,y:1000},{x:900,y:1000},{x:1300,y:1000},{x:1600,y:1000}], 'Холмистая улица 3', 24);
+    addRoad([{x:100,y:1230},{x:500,y:1230},{x:900,y:1230},{x:1300,y:1230},{x:1600,y:1230}], 'Холмистая улица 4', 24);
+    addRoad([{x:100,y:1740},{x:500,y:1740},{x:900,y:1740},{x:1300,y:1740},{x:1550,y:1740}], 'Южная улица Буды', 24);
+    [[280,420],[560,330],[880,430],[1210,480],[260,760],[540,680],[850,780],[1180,700],[1420,820],[220,1080],[520,1010],[820,1120],[1140,980],[1370,1100],[300,1510],[620,1430],[930,1510],[1240,1430],[1420,1570],[380,1930],[720,1840],[1060,1940],[1320,1840]].forEach((q,i)=>addBuilding(q[0],q[1],110+(i%3)*35,80+(i%2)*28,'Квартал Буды '+(i+1),i%5?'intact':'damaged'));
+    // Parks and trees visible on both banks.
+    [[420,260],[730,290],[1080,430],[460,730],[760,870],[1150,780],[300,1280],[680,1320],[1120,1230],[430,1760],[820,1780],[1210,1660],[2040,420],[2250,620],[2070,980],[2220,1180],[2100,1510]].forEach((q,i)=>{const o=make('tree',{x:q[0],y:q[1]});Object.assign(o,{w:70+(i%3)*20,h:70+(i%2)*18,name:'Дерево'});state.objects.push(o);});
+    const bridge=make('bridge',{x:2200,y:1430});Object.assign(bridge,{w:900,h:105,name:'Мост Маргит'});state.objects.push(bridge);
+    select(null);
+  }
+  function select(o){state.selected=o?.id||null;$('emptyProps').hidden=!!o;$('props').hidden=!o;if(o){$('propType').value=o.type;$('propName').value=o.name||'';$('propX').value=Math.round(o.x);$('propY').value=Math.round(o.y);$('propW').value=Math.round(o.w);$('propH').value=Math.round(o.h);$('propAngle').value=o.angle||0;$('propState').value=o.state||'intact';}draw();}
+  const snapshot=()=>JSON.stringify({mapWidth:state.mapWidth,mapHeight:state.mapHeight,ground:state.ground,objects:state.objects});
+  function remember(){state.history.push(snapshot());if(state.history.length>40)state.history.shift();state.future=[];state.dirty=true;}
+  function restore(raw){const d=JSON.parse(raw);state.mapWidth=d.mapWidth;state.mapHeight=d.mapHeight;state.ground=d.ground;state.objects=d.objects||[];state.selected=null;state.dirty=true;select(null);}
+  function undo(){if(!state.history.length)return;state.future.push(snapshot());restore(state.history.pop());}
+  function redo(){if(!state.future.length)return;state.history.push(snapshot());restore(state.future.pop());}
+  function fitMap(){const pad=70;state.zoom=Math.min((canvas.clientWidth-pad*2)/state.mapWidth,(canvas.clientHeight-pad*2)/state.mapHeight);state.panX=0;state.panY=0;draw();}
+  function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);}
+  document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{state.tool=b.dataset.tool;document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('active',x===b));});
+  canvas.addEventListener('pointerdown',e=>{if(e.button===1){state.panning={x:e.clientX,y:e.clientY,px:state.panX,py:state.panY};canvas.setPointerCapture(e.pointerId);return;}const p=screenToWorld(e);if(state.tool==='select'){const o=objectAt(p);select(o);if(o){remember();state.dragging={o,dx:p.x-o.x,dy:p.y-o.y};}}else if(state.tool==='erase'){const o=objectAt(p);if(o){remember();state.objects=state.objects.filter(x=>x!==o);state.dirty=true;}}else if(state.tool==='road'||state.tool==='river'){if(!state.line)state.line={type:state.tool,points:[]};state.line.points.push({x:snap(p.x),y:snap(p.y)});}else{remember();const o=make(state.tool,p);state.objects.push(o);select(o);}draw();});
+  canvas.addEventListener('pointermove',e=>{const p=screenToWorld(e);$('status').textContent='x: '+Math.round(p.x)+'  y: '+Math.round(p.y);if(state.panning){state.panX=state.panning.px+e.clientX-state.panning.x;state.panY=state.panning.py+e.clientY-state.panning.y;}if(state.dragging){state.dragging.o.x=snap(p.x-state.dragging.dx);state.dragging.o.y=snap(p.y-state.dragging.dy);}draw();});
+  canvas.addEventListener('pointerup',()=>{state.dragging=null;state.panning=null;});
+  canvas.addEventListener('wheel',e=>{e.preventDefault();const before=screenToWorld(e), factor=e.deltaY<0?1.1:.9;state.zoom=Math.max(.08,Math.min(1.3,state.zoom*factor));const after=screenToWorld(e);state.panX+=(after.x-before.x)*state.zoom;state.panY+=(after.y-before.y)*state.zoom;draw();},{passive:false});
+  document.addEventListener('keydown',e=>{if(e.key==='Enter'&&state.line){if(state.line.points.length>1){remember();const o=make(state.line.type,state.line.points[0]);o.points=state.line.points;o.w=state.line.type==='river'?120:90;o.name=state.line.type==='river'?'Дунай':'Улица';state.objects.push(o);}state.line=null;draw();}if(e.key==='Delete'&&state.selected){remember();state.objects=state.objects.filter(o=>o.id!==state.selected);select(null);}if(e.ctrlKey&&e.key.toLowerCase()==='s'){e.preventDefault();$('saveMap').click();}if(e.ctrlKey&&e.key.toLowerCase()==='z'){e.preventDefault();undo();}if(e.ctrlKey&&e.key.toLowerCase()==='y'){e.preventDefault();redo();}});
+  $('applyProps').onclick=()=>{const o=state.objects.find(x=>x.id===state.selected);if(!o)return;remember();Object.assign(o,{name:$('propName').value,x:Number($('propX').value),y:Number($('propY').value),w:Number($('propW').value),h:Number($('propH').value),angle:Number($('propAngle').value),state:$('propState').value});draw();};
+  $('deleteObject').onclick=()=>{if(state.selected){remember();state.objects=state.objects.filter(o=>o.id!==state.selected);select(null);}};
+  $('newMap').onclick=()=>{remember();state.objects=[];state.selected=null;draw();}; $('seedMap').onclick=()=>{remember();seedReferenceCity();};
+  $('saveMap').onclick=()=>{download(($('mapName').value||'map')+'.json',JSON.stringify({mapWidth:state.mapWidth,mapHeight:state.mapHeight,ground:state.ground,objects:state.objects},null,2),'application/json');state.dirty=false;draw();};
+  $('loadMap').onclick=()=>$('fileInput').click(); $('fileInput').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const d=JSON.parse(r.result);Object.assign(state,{mapWidth:d.mapWidth||4200,mapHeight:d.mapHeight||2800,ground:d.ground||'#b7c2c3',objects:objectsFromDetails(d)});select(null);draw();};r.readAsText(f);};
+  $('exportMap').onclick=()=>download(($('mapName').value||'map')+'-details.json',JSON.stringify(exportDetails(),null,2),'application/json'); $('copyJson').onclick=()=>navigator.clipboard?.writeText($('jsonPreview').value);
+  $('mapWidth').onchange=e=>{state.mapWidth=Number(e.target.value)||4200;draw();}; $('mapHeight').onchange=e=>{state.mapHeight=Number(e.target.value)||2800;draw();}; $('ground').onchange=e=>{state.ground=e.target.value;draw();}; $('grid').onchange=draw; $('snap').onchange=draw; $('gridSize').onchange=draw;
+  $('undo').onclick=undo; $('redo').onclick=redo; $('fitMap').onclick=fitMap;
+  $('duplicateObject').onclick=()=>{const source=state.objects.find(o=>o.id===state.selected);if(!source)return;remember();const copy=JSON.parse(JSON.stringify(source));copy.id='object-'+(nextId++);copy.name=source.name+' копия';copy.x+=Number($('gridSize').value||100);copy.y+=Number($('gridSize').value||100);state.objects.push(copy);select(copy);};
+  document.querySelectorAll('[data-layer]').forEach(input=>input.onchange=draw);
+  $('referenceButton').onclick=()=>$('referenceInput').click();
+  $('referenceInput').onchange=e=>{const file=e.target.files[0];if(!file)return;const image=new Image();image.onload=()=>{state.reference=image;draw();};image.src=URL.createObjectURL(file);};
+  $('referenceVisible').onchange=draw; $('referenceOpacity').oninput=draw;
+  new ResizeObserver(resize).observe(viewport); seedReferenceCity(); resize();
+})();
+</script>
+</body>
+</html>

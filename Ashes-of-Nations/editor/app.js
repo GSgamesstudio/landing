@@ -7,7 +7,7 @@
   let mapCyclic = false;
   const EMPTY = 0;
   const BORDER_WIDTH = 1;
-  const LAND_COLORS = ["#009b76", "#29ab87", "#3bb08f", "#3eb489"];
+  const LAND_COLORS = ["#d94a4a", "#e6bd3c", "#3b82d0", "#3fa66b"];
   const SEA_COLORS = ["#1e2460", "#082567", "#191970", "#20155e"];
   const MAX_MAP_SIZE = 4000;
   const MAX_REGION_LIST_ITEMS = 1000;
@@ -671,68 +671,59 @@
       .sort((a, b) => (adjacency.get(b.id).size - adjacency.get(a.id).size) || (b.pixels - a.pixels));
     const typeIds = new Set(typeRegions.map((region) => region.id));
     const colorByRegion = new Map();
+    const uncolored = new Set(typeRegions.map((region) => region.id));
 
-    function chooseNextRegion() {
+    // DSATUR chooses the region with the most differently colored neighbors.
+    // This avoids the exponential backtracking that froze the editor on Europe.
+    while (uncolored.size) {
       let bestRegion = null;
-      let bestOptions = null;
-
-      typeRegions.forEach((region) => {
-        if (colorByRegion.has(region.id)) {
-          return;
-        }
-
-        const blockedColors = new Set();
+      let bestSaturation = -1;
+      let bestDegree = -1;
+      for (const region of typeRegions) {
+        if (!uncolored.has(region.id)) continue;
+        const neighborColors = new Set();
         adjacency.get(region.id).forEach((neighborId) => {
           if (typeIds.has(neighborId) && colorByRegion.has(neighborId)) {
-            blockedColors.add(colorByRegion.get(neighborId));
+            neighborColors.add(colorByRegion.get(neighborId));
           }
         });
-
-        const options = palette.filter((color) => !blockedColors.has(color));
-        if (
-          bestRegion === null ||
-          options.length < bestOptions.length ||
-          (options.length === bestOptions.length && adjacency.get(region.id).size > adjacency.get(bestRegion.id).size)
-        ) {
+        const degree = adjacency.get(region.id).size;
+        if (neighborColors.size > bestSaturation || (neighborColors.size === bestSaturation && degree > bestDegree)) {
           bestRegion = region;
-          bestOptions = options;
+          bestSaturation = neighborColors.size;
+          bestDegree = degree;
         }
-      });
+      }
 
-      return { region: bestRegion, options: bestOptions || [] };
+      const blockedColors = new Set();
+      adjacency.get(bestRegion.id).forEach((neighborId) => {
+        if (typeIds.has(neighborId) && colorByRegion.has(neighborId)) blockedColors.add(colorByRegion.get(neighborId));
+      });
+      const color = palette.find((candidate) => !blockedColors.has(candidate)) || palette[0];
+      colorByRegion.set(bestRegion.id, color);
+      uncolored.delete(bestRegion.id);
     }
 
-    function colorNextRegion() {
-      if (colorByRegion.size === typeRegions.length) {
-        return true;
-      }
-
-      const next = chooseNextRegion();
-      if (!next.region || next.options.length === 0) {
-        return false;
-      }
-
-      for (const color of next.options) {
-        colorByRegion.set(next.region.id, color);
-        if (colorNextRegion()) {
-          return true;
+    // Resolve any rare four-color greedy collisions in linear passes.
+    for (let pass = 0; pass < 4; pass += 1) {
+      let changed = false;
+      for (const region of typeRegions) {
+        const conflictCount = (candidate) => {
+          let count = 0;
+          adjacency.get(region.id).forEach((neighborId) => {
+            if (typeIds.has(neighborId) && colorByRegion.get(neighborId) === candidate) count += 1;
+          });
+          return count;
+        };
+        const currentCount = conflictCount(colorByRegion.get(region.id));
+        if (!currentCount) continue;
+        const bestColor = palette.reduce((best, candidate) => conflictCount(candidate) < conflictCount(best) ? candidate : best, palette[0]);
+        if (conflictCount(bestColor) < currentCount) {
+          colorByRegion.set(region.id, bestColor);
+          changed = true;
         }
-        colorByRegion.delete(next.region.id);
       }
-
-      return false;
-    }
-
-    if (!colorNextRegion()) {
-      typeRegions.forEach((region) => {
-        const usedColors = new Set();
-        adjacency.get(region.id).forEach((neighborId) => {
-          if (typeIds.has(neighborId) && colorByRegion.has(neighborId)) {
-            usedColors.add(colorByRegion.get(neighborId));
-          }
-        });
-        colorByRegion.set(region.id, palette.find((color) => !usedColors.has(color)) || palette[0]);
-      });
+      if (!changed) break;
     }
 
     typeRegions.forEach((region) => {

@@ -2,6 +2,30 @@
       return !["\u041f\u0422", "\u041f\u0422-\u0421\u0410\u0423", "\u0421\u0410\u0423"].includes(className);
     }
 
+    function limitTurretAngle(tank, targetAngle) {
+      const traverse = normalizePositiveFloat(tank?.turretTraverseRadians || 0);
+      if (!traverse) {
+        return normalizeAngle(targetAngle);
+      }
+
+      const relativeAngle = normalizeAngle(targetAngle - tank.angle);
+      return normalizeAngle(tank.angle + Math.max(-traverse, Math.min(traverse, relativeAngle)));
+    }
+
+    function getLimitedTurretHullAngle(tank, targetAngle) {
+      const traverse = normalizePositiveFloat(tank?.turretTraverseRadians || 0);
+      if (!traverse) {
+        return normalizeAngle(targetAngle);
+      }
+
+      const relativeAngle = normalizeAngle(targetAngle - tank.angle);
+      if (Math.abs(relativeAngle) <= traverse) {
+        return tank.angle;
+      }
+
+      return normalizeAngle(targetAngle - Math.sign(relativeAngle) * traverse);
+    }
+
     function tankIsWheeled(tank) {
       const className = typeof tank === "string" ? tank : getTankClassKey(tank);
 
@@ -382,6 +406,72 @@
       };
     }
 
+    function getRocketBoosterSpeedMultiplier(tank) {
+      return tank?.rocketBooster?.activeTime > 0 ? rocketBoosterSpeedMultiplier : 1;
+    }
+
+    function activateTankRocketBooster(tank) {
+      const booster = tank?.rocketBooster;
+
+      if (!tankIsAlive(tank) || !booster || booster.activeTime > 0 || booster.cooldown > 0 || tankMobilityIsBroken(tank)) {
+        return false;
+      }
+
+      booster.activeTime = rocketBoosterDuration;
+      return true;
+    }
+
+    function usePlayerRocketBooster() {
+      if (battleState.active && activateTankRocketBooster(battleState.player)) {
+        renderBattleAmmoPanel();
+      }
+    }
+
+    function setTankSiegeMode(tank, active) {
+      if (!tankIsAlive(tank) || !tank?.siegeMode || tank.siegeMode.active === active) {
+        return false;
+      }
+
+      tank.siegeMode.active = active;
+      tank.siegeMode.settledSeconds = 0;
+      return true;
+    }
+
+    function togglePlayerSiegeMode() {
+      const player = battleState.player;
+      if (battleState.active && setTankSiegeMode(player, !player?.siegeMode?.active)) {
+        renderBattleAmmoPanel();
+      }
+    }
+
+    function getTankSiegeSpeedMultiplier(tank) {
+      return tank?.siegeMode?.active ? siegeSpeedMultiplier : 1;
+    }
+
+    function getTankSiegeTurnMultiplier(tank) {
+      return tank?.siegeMode?.active ? siegeTurnMultiplier : 1;
+    }
+
+    function getTankGunSpreadRadians(tank) {
+      const spread = Math.max(0, normalizePositiveFloat(tank?.gunSpreadRadians || 0));
+      const siege = tank?.siegeMode;
+      return siege?.active && siege.settledSeconds >= siegeDeploySeconds && Math.abs(tank.currentSpeed || 0) < 2
+        ? spread * siegeSpreadMultiplier : spread;
+    }
+
+    function updateSiegeModeStabilization(delta) {
+      getAliveBattleTanks().forEach((tank) => {
+        const siege = tank.siegeMode;
+        if (!siege) return;
+        const wasReady = siege.settledSeconds >= siegeDeploySeconds;
+        siege.settledSeconds = siege.active && Math.abs(tank.currentSpeed || 0) < 2
+          ? Math.min(siegeDeploySeconds, siege.settledSeconds + delta) : 0;
+        if (tank === battleState.player && wasReady !== (siege.settledSeconds >= siegeDeploySeconds)) {
+          renderBattleAmmoPanel();
+        }
+      });
+    }
+
     function tankRepairKitIsReady(tank) {
       return normalizePositiveFloat(tank?.consumables?.repairKit?.cooldown || 0) <= 0;
     }
@@ -522,6 +612,12 @@
         damage: 0,
         damageReceived: 0,
         blockedDamage: 0,
+        penetrations: 0,
+        nonPenetrations: 0,
+        incomingPenetrations: 0,
+        incomingNonPenetrations: 0,
+        armorBounceTiers: [0, 0, 0, 0],
+        nonPenetrationTiers: [0, 0, 0, 0],
         assistedDamage: 0,
         roleBonus: 0,
         kills: 0,
@@ -538,8 +634,6 @@
       ammoRefillCost: 0,
       dailyFirstExperienceBonus: 0,
       dailyFirstExperienceApplied: false,
-      shotLog: [],
-      nextShotLogId: 1,
       rewardsApplied: false
       };
     }
@@ -570,40 +664,6 @@
       if (normalizedLevel >= 2) return { id: "second", title: "II \u0441\u0442\u0435\u043f\u0435\u043d\u044c", mark: "II" };
       if (normalizedLevel >= 1) return { id: "third", title: "III \u0441\u0442\u0435\u043f\u0435\u043d\u044c", mark: "III" };
       return null;
-    }
-
-    function getReplayTankLabel(tank) {
-      if (!tank) {
-        return "-";
-      }
-
-      return `${tank.nickname || (tank.isBot ? "\u0411\u043e\u0442" : playerProfile.username)} (${tank.tank?.name || tank.name || "-"})`;
-    }
-
-    function addBattleShotLog(entry) {
-      const stats = battleState.stats;
-
-      if (!stats?.shotLog || stats.shotLog.length >= 160) {
-        return 0;
-      }
-
-      const shotId = stats.nextShotLogId;
-      stats.nextShotLogId += 1;
-      stats.shotLog.push({
-        id: shotId,
-        time: Number(((performance.now() - (battleState.startedAt || performance.now())) / 1000).toFixed(1)),
-        ...entry
-      });
-
-      return shotId;
-    }
-
-    function updateBattleShotLog(shotId, patch) {
-      const entry = battleState.stats?.shotLog?.find((item) => item.id === shotId);
-
-      if (entry) {
-        Object.assign(entry, patch);
-      }
     }
 
     function renderBattleAmmoPanel() {
@@ -712,6 +772,50 @@
           slot.append(key, type, state);
           battleAmmoPanel.append(slot);
         });
+      }
+
+      if (player.rocketBooster) {
+        const booster = player.rocketBooster;
+        const slot = document.createElement("button");
+        const key = document.createElement("span");
+        const type = document.createElement("span");
+        const state = document.createElement("span");
+
+        slot.type = "button";
+        slot.className = `battleAmmoSlot consumable ${booster.activeTime > 0 ? "selected" : ""}`.trim();
+        slot.disabled = booster.activeTime > 0 || booster.cooldown > 0 || tankMobilityIsBroken(player);
+        key.className = "battleAmmoKey";
+        type.className = "battleAmmoType";
+        state.className = "battleAmmoDamage";
+        key.textContent = "7";
+        type.textContent = "Ускорители";
+        state.textContent = booster.activeTime > 0
+          ? `${Math.ceil(booster.activeTime)}с`
+          : booster.cooldown > 0 ? `${Math.ceil(booster.cooldown)}с` : "Готово";
+        slot.addEventListener("click", usePlayerRocketBooster);
+        slot.append(key, type, state);
+        battleAmmoPanel.append(slot);
+      }
+
+      if (player.siegeMode) {
+        const siege = player.siegeMode;
+        const slot = document.createElement("button");
+        const key = document.createElement("span");
+        const type = document.createElement("span");
+        const state = document.createElement("span");
+
+        slot.type = "button";
+        slot.className = `battleAmmoSlot consumable ${siege.active ? "selected" : ""}`.trim();
+        key.className = "battleAmmoKey";
+        type.className = "battleAmmoType";
+        state.className = "battleAmmoDamage";
+        key.textContent = "8";
+        type.textContent = "Осада";
+        state.textContent = !siege.active ? "Походный"
+          : siege.settledSeconds >= siegeDeploySeconds ? "Развёрнут" : "Развёртывание";
+        slot.addEventListener("click", togglePlayerSiegeMode);
+        slot.append(key, type, state);
+        battleAmmoPanel.append(slot);
       }
 
       battleAmmoPanel.style.display = "flex";
@@ -906,7 +1010,10 @@
 
     function createBattleTank(tank, x, y, angle, isBot = false, team = "ally", nickname = "") {
       const className = (tank.className || "").toUpperCase();
-      const hasTurret = tankHasRotatingTurret(className);
+      const turretTraverseRadians = ["ПТ", "САУ"].includes(className)
+        ? normalizePositiveFloat(tank.turretTraverseDegrees || 0) * Math.PI / 180
+        : 0;
+      const hasTurret = tankHasRotatingTurret(className) || turretTraverseRadians > 0;
       const turretTurnSpeeds = {
         "\u041b\u0422": 3.9,
         "\u041a\u0422": 3.7,
@@ -927,12 +1034,13 @@
         ...shell,
         ammoIndex: index
       }));
+      const configuredAmmo = isBot ? null : normalizeTankAmmo(tank, loadTankAmmo(tank));
       const shellAmmo = isBot
         ? shells.map(() => 9999)
         : battleShouldSpendPlayerAmmo()
-          ? normalizeTankAmmo(tank, loadTankAmmo(tank))
+          ? [...configuredAmmo]
           : createDefaultTankAmmo(tank);
-      const shellAmmoRefillTarget = isBot ? null : [...shellAmmo];
+      const shellAmmoRefillTarget = isBot ? null : [...configuredAmmo];
 
       return {
         tank,
@@ -945,11 +1053,15 @@
         collisionHeight: 48 * getTankSizeScale(tank),
         sizeScale: getTankSizeScale(tank),
         speed: getTankMoveSpeed(tank, isBot),
+        mass: normalizePositiveFloat(tank.mass || 0) || 30,
         turnSpeed: getTankTurnSpeed(tank, isBot),
         currentSpeed: 0,
+        waterRockAmount: 0,
+        waterRockPhase: (x * 0.013 + y * 0.017) % (Math.PI * 2),
         wheelSteer: 0,
         className,
         hasTurret,
+        turretTraverseRadians,
         turretTurnSpeed,
         maxHealth,
         health: maxHealth,
@@ -974,13 +1086,15 @@
         clipReloadTimer: 0,
         modules: createTankModules(tank),
         consumables: createTankConsumables(),
+        rocketBooster: tankHasUniqueFeature(tank, "11") ? { activeTime: 0, cooldown: 0 } : null,
+        siegeMode: tankHasUniqueFeature(tank, "13") ? { active: false, settledSeconds: 0 } : null,
         fire: {
           active: false,
           timer: 0,
           damagePerSecond: 0
         },
-        bodyImage: getBattleImage(`./img/korpus/${tank.name}.png`),
-        turretImage: hasTurret ? getBattleImage(`./img/bashnya/${tank.name}.png`) : null,
+        bodyImage: getBattleImage(`./img/korpus/${tank.name}.svg`, `./img/korpus/${tank.name}.png`),
+        turretImage: hasTurret ? getBattleImage(`./img/bashnya/${tank.name}.svg`, `./img/bashnya/${tank.name}.png`) : null,
         botTurnTimer: 0,
         botThinkTimer: 0,
         botTarget: null,
@@ -1324,7 +1438,20 @@
         return 1;
       }
 
+      if (tankHasUniqueFeature(tank, "12")) {
+        return allTerrainWaterSpeedMultiplier;
+      }
+
       return 0.55;
+    }
+
+    function updateWaterRocking(delta) {
+      getAllBattleTanks().forEach((tank) => {
+        const inWater = tankIsAlive(tank) && !tankHasUniqueFeature(tank, "10") && tankIsInRiver(tank);
+        const target = inWater ? 1 : 0;
+        const current = tank.waterRockAmount || 0;
+        tank.waterRockAmount = current + Math.sign(target - current) * Math.min(Math.abs(target - current), delta * 2);
+      });
     }
 
     function tankCollides(tank) {
@@ -1371,6 +1498,47 @@
       return false;
     }
 
+    function applyRamDamage(mover, target) {
+      if (!tankIsAlive(mover) || !tankIsAlive(target) || mover.team === target.team) return;
+
+      const directionX = target.x - mover.x;
+      const directionY = target.y - mover.y;
+      const distance = Math.hypot(directionX, directionY);
+      if (distance < 1) return;
+
+      const normalX = directionX / distance;
+      const normalY = directionY / distance;
+      const moverSpeed = mover.currentSpeed * getTerrainSpeedMultiplier(mover);
+      const targetSpeed = target.currentSpeed * getTerrainSpeedMultiplier(target);
+      const closingSpeed = Math.min(400,
+        (Math.cos(mover.angle) * moverSpeed - Math.cos(target.angle) * targetSpeed) * normalX
+        + (Math.sin(mover.angle) * moverSpeed - Math.sin(target.angle) * targetSpeed) * normalY);
+      if (closingSpeed < 25) return;
+
+      const now = performance.now();
+      if (now - (mover.lastRamAt || -Infinity) < 700 || now - (target.lastRamAt || -Infinity) < 700) return;
+      mover.lastRamAt = now;
+      target.lastRamAt = now;
+
+      const moverMass = Math.max(3, mover.mass || 30);
+      const targetMass = Math.max(3, target.mass || 30);
+      const impact = (moverMass + targetMass) / 2 * (closingSpeed ** 2 - 25 ** 2) / 6500;
+      const targetDamage = Math.min(target.maxHealth * 0.35, Math.round(impact * 2 * moverMass / (moverMass + targetMass)));
+      const moverDamage = Math.min(mover.maxHealth * 0.35, Math.round(impact * 2 * targetMass / (moverMass + targetMass)));
+      if (targetDamage > 0) {
+        const dealtDamage = Math.min(target.health, targetDamage);
+        const killed = target.health > 0 && target.health - targetDamage <= 0;
+        damageTank(target, targetDamage);
+        if (mover === battleState.player && dealtDamage > 0) {
+          if (battleState.stats) {
+            battleState.stats.damage += dealtDamage;
+            if (killed) battleState.stats.kills += 1;
+          }
+        }
+      }
+      if (moverDamage > 0) damageTank(mover, moverDamage);
+    }
+
     function moveTank(tank, distance) {
       if (tankMobilityIsBroken(tank)) {
         tank.currentSpeed = 0;
@@ -1385,6 +1553,11 @@
       tank.y += Math.sin(tank.angle) * distance * terrainMultiplier;
 
       if (tankCollides(tank)) {
+        const collisionRect = getTankCollisionRect(tank);
+        const ramTarget = getAllBattleTanks().find((other) => other !== tank
+          && tankIsAlive(other)
+          && rotatedRectsIntersect(collisionRect, getTankCollisionRect(other)));
+        if (ramTarget) applyRamDamage(tank, ramTarget);
         tank.x = previousX;
         tank.y = previousY;
         return false;
@@ -1393,13 +1566,57 @@
       return true;
     }
 
+    function updateTrackedSpeed(tank, throttle, delta, speedMultiplier = 1) {
+      const siegeMultiplier = getTankSiegeSpeedMultiplier(tank);
+      const forwardSpeed = tank.speed * speedMultiplier * getRocketBoosterSpeedMultiplier(tank) * siegeMultiplier;
+      const targetSpeed = throttle > 0 ? forwardSpeed : throttle < 0 ? -tank.speed * 0.65 * siegeMultiplier : 0;
+      const currentSpeed = tank.currentSpeed || 0;
+      const accelerationFactor = tank.className === "ТТ" || tank.className === "САУ" ? 0.8
+        : tank.className === "ЛТ" ? 1.2 : 1;
+      const acceleration = throttle === 0 ? tank.speed * 1.7
+        : currentSpeed !== 0 && Math.sign(currentSpeed) !== Math.sign(throttle) ? tank.speed * 2.4
+          : throttle < 0 ? tank.speed * 0.9 : forwardSpeed * accelerationFactor;
+      const difference = targetSpeed - currentSpeed;
+      const step = Math.min(Math.abs(difference), acceleration * delta);
+
+      tank.currentSpeed = currentSpeed + Math.sign(difference) * step;
+      if (Math.abs(tank.currentSpeed) < 0.5) {
+        tank.currentSpeed = 0;
+      }
+    }
+
+    function moveTrackedTank(tank, throttle, delta, speedMultiplier = 1) {
+      if (tankMobilityIsBroken(tank)) {
+        tank.currentSpeed = 0;
+        return false;
+      }
+
+      updateTrackedSpeed(tank, throttle, delta, speedMultiplier);
+      if (tank.currentSpeed === 0) {
+        return true;
+      }
+
+      if (!moveTank(tank, tank.currentSpeed * delta)) {
+        tank.currentSpeed = 0;
+        return false;
+      }
+
+      return true;
+    }
+
+    function turnTrackedTank(tank, steeringInput, delta) {
+      const movementDirection = tank.currentSpeed < 0 ? -1 : 1;
+      tank.angle = normalizeAngle(tank.angle + tank.turnSpeed * getTankSiegeTurnMultiplier(tank) * steeringInput * movementDirection * delta);
+    }
+
     function updateWheeledSpeed(tank, throttle, delta) {
+      const forwardSpeed = tank.speed * getRocketBoosterSpeedMultiplier(tank);
       const targetSpeed = throttle > 0
-        ? tank.speed
+        ? forwardSpeed
         : throttle < 0
           ? -tank.speed * 0.38
           : 0;
-      const acceleration = throttle === 0 ? tank.speed * 1.95 : tank.speed * 1.42;
+      const acceleration = throttle === 0 ? tank.speed * 1.95 : forwardSpeed * 1.42;
       const difference = targetSpeed - tank.currentSpeed;
       const step = Math.min(Math.abs(difference), acceleration * delta);
 
@@ -1433,7 +1650,7 @@
       updateWheeledSpeed(tank, throttle, delta);
       updateWheeledSteering(tank, steeringInput, delta);
 
-      const speedRatio = Math.min(1, Math.abs(tank.currentSpeed) / Math.max(1, tank.speed));
+      const speedRatio = Math.min(1, Math.abs(tank.currentSpeed) / Math.max(1, tank.speed * getRocketBoosterSpeedMultiplier(tank)));
       const direction = tank.currentSpeed < 0 ? -1 : 1;
       const lowSpeedGrip = Math.min(1, speedRatio * 2.8);
       const highSpeedSteerLoss = 1 - speedRatio * 0.42;
@@ -1548,8 +1765,9 @@
       }
 
       const movedDistance = Math.hypot(tank.x - tank.stuckLastX, tank.y - tank.stuckLastY);
+      const minimumProgress = Math.max(0.1, Math.min(0.75, tank.speed * delta * 0.12));
 
-      tank.stuckMoveTimer = movedDistance < 2
+      tank.stuckMoveTimer = movedDistance < minimumProgress
         ? normalizePositiveFloat(tank.stuckMoveTimer || 0) + delta
         : 0;
       tank.stuckLastX = tank.x;
@@ -1608,6 +1826,33 @@
       });
     }
 
+    function updateRocketBoosterTimers(delta) {
+      getAliveBattleTanks().forEach((tank) => {
+        const booster = tank.rocketBooster;
+
+        if (!booster) {
+          return;
+        }
+
+        const previousTime = Math.ceil(booster.activeTime || booster.cooldown);
+
+        if (booster.activeTime > 0) {
+          const remainingDelta = Math.max(0, delta - booster.activeTime);
+
+          booster.activeTime = Math.max(0, booster.activeTime - delta);
+          if (booster.activeTime === 0) {
+            booster.cooldown = Math.max(0, rocketBoosterCooldown - remainingDelta);
+          }
+        } else {
+          booster.cooldown = Math.max(0, booster.cooldown - delta);
+        }
+
+        if (tank === battleState.player && previousTime !== Math.ceil(booster.activeTime || booster.cooldown)) {
+          renderBattleAmmoPanel();
+        }
+      });
+    }
+
     function updatePlayerTank(delta) {
       const player = battleState.player;
 
@@ -1619,16 +1864,17 @@
       const turnsRight = keyIsPressed("keyRight", ["в"]);
       const movesForward = keyIsPressed("keyForward", ["ц"]);
       const movesBackward = keyIsPressed("keyBackward", ["ы"]);
-      const mobileControlsActive = typeof shouldUseMobileControls === "function" && shouldUseMobileControls();
+      const throttle = Number(movesForward) - Number(movesBackward);
+      const mobileControlsActive = typeof shouldUseMobileControls === "function"
+        && shouldUseMobileControls()
+        && battleState.pointerType !== "mouse";
       const previousHullAngle = player.angle;
       const mobilityBroken = tankMobilityIsBroken(player);
-      let attemptedMove = movesForward || movesBackward;
+      let attemptedMove = throttle !== 0;
 
       if (tankIsWheeled(player)) {
         const steeringInput = Number(turnsRight) - Number(turnsLeft);
-        const throttle = Number(movesForward) - Number(movesBackward);
 
-        attemptedMove = throttle !== 0;
         if (!mobilityBroken && (throttle !== 0 || Math.abs(player.currentSpeed) > 1)) {
           if (battleState.tutorial.enabled) {
             battleState.tutorial.moved = true;
@@ -1641,9 +1887,9 @@
           player.wheelSteer = 0;
         }
       } else if (!mobilityBroken && turnsLeft) {
-        player.angle = normalizeAngle(player.angle - player.turnSpeed * delta);
+        turnTrackedTank(player, -1, delta);
       } else if (!mobilityBroken && turnsRight) {
-        player.angle = normalizeAngle(player.angle + player.turnSpeed * delta);
+        turnTrackedTank(player, 1, delta);
       } else if (!mobilityBroken && tankIsArtillery(player) && !mobileControlsActive) {
         const targetHullAngle = Math.atan2(battleState.mouse.y - player.y, battleState.mouse.x - player.x);
 
@@ -1653,22 +1899,15 @@
       if (player.hasTurret) {
         const hullDelta = normalizeAngle(player.angle - previousHullAngle);
         if (!tankModuleIsBroken(player, "turret")) {
-          player.turretAngle = normalizeAngle(player.turretAngle + hullDelta);
+          player.turretAngle = limitTurretAngle(player, player.turretAngle + hullDelta);
         }
       }
 
-      if (!tankIsWheeled(player) && !mobilityBroken && movesForward) {
-        if (battleState.tutorial.enabled) {
+      if (!tankIsWheeled(player)) {
+        if (!mobilityBroken && throttle !== 0 && battleState.tutorial.enabled) {
           battleState.tutorial.moved = true;
         }
-        moveTank(player, player.speed * delta);
-      }
-
-      if (!tankIsWheeled(player) && !mobilityBroken && movesBackward) {
-        if (battleState.tutorial.enabled) {
-          battleState.tutorial.moved = true;
-        }
-        moveTank(player, -player.speed * 0.65 * delta);
+        moveTrackedTank(player, throttle, delta);
       }
 
       updateTankStuckRecovery(player, attemptedMove, delta);
@@ -1683,14 +1922,14 @@
       }
 
       if (keyIsPressed("keyTurretLeft", ["й"])) {
-        player.turretAngle = normalizeAngle(player.turretAngle - player.turretTurnSpeed * delta);
+        player.turretAngle = limitTurretAngle(player, player.turretAngle - player.turretTurnSpeed * delta);
       } else if (keyIsPressed("keyTurretRight", ["у"])) {
-        player.turretAngle = normalizeAngle(player.turretAngle + player.turretTurnSpeed * delta);
+        player.turretAngle = limitTurretAngle(player, player.turretAngle + player.turretTurnSpeed * delta);
       } else if (!mobileControlsActive) {
         const targetTurretAngle = Math.atan2(battleState.mouse.y - player.y, battleState.mouse.x - player.x);
         player.turretAngle = rotateAngleToward(
           player.turretAngle,
-          targetTurretAngle,
+          limitTurretAngle(player, targetTurretAngle),
           player.turretTurnSpeed * delta
         );
       }
@@ -1742,6 +1981,44 @@
       });
 
       return bestTarget;
+    }
+
+    function getNearestEnemyTarget(bot) {
+      return getEnemyTanksFor(bot)
+        .filter(tankIsAlive)
+        .sort((first, second) => getDistanceBetween(bot, first) - getDistanceBetween(bot, second))[0] || null;
+    }
+
+    function updateBotGunAim(bot, target, delta, mobilityBroken) {
+      if (!tankIsAlive(target)) {
+        bot.turretAngle = bot.angle;
+        return;
+      }
+
+      const targetAngle = Math.atan2(target.y - bot.y, target.x - bot.x);
+
+      if (bot.hasTurret && !tankModuleIsBroken(bot, "turret")) {
+        if (bot.turretTraverseRadians > 0 && !mobilityBroken) {
+          const hullAimAngle = getLimitedTurretHullAngle(bot, targetAngle);
+          bot.angle = rotateAngleToward(
+            bot.angle,
+            hullAimAngle,
+            bot.turnSpeed * getTankSiegeTurnMultiplier(bot) * delta
+          );
+        }
+        bot.turretAngle = rotateAngleToward(
+          bot.turretAngle,
+          limitTurretAngle(bot, targetAngle),
+          bot.turretTurnSpeed * delta
+        );
+      } else if (!mobilityBroken && ["ПТ", "ПТ-САУ", "САУ"].includes(getTankClassKey(bot))) {
+        bot.angle = rotateAngleToward(bot.angle, targetAngle, bot.turnSpeed * getTankSiegeTurnMultiplier(bot) * delta);
+        bot.turretAngle = bot.angle;
+      } else if (!tankModuleIsBroken(bot, "turret")) {
+        bot.turretAngle = bot.angle;
+      }
+
+      fireBotShell(bot, target);
     }
 
     function getHealthRatio(tank) {
@@ -2255,8 +2532,9 @@
 
     function updateBotStuckState(bot, delta) {
       const movedDistance = Math.hypot(bot.x - bot.botLastX, bot.y - bot.botLastY);
+      const minimumProgress = Math.max(0.1, Math.min(0.75, bot.speed * delta * 0.12));
 
-      bot.botStuckTimer = movedDistance < 3 ? bot.botStuckTimer + delta : Math.max(0, bot.botStuckTimer - delta * 1.8);
+      bot.botStuckTimer = movedDistance < minimumProgress ? bot.botStuckTimer + delta : Math.max(0, bot.botStuckTimer - delta * 1.8);
       bot.botLastX = bot.x;
       bot.botLastY = bot.y;
 
@@ -2286,12 +2564,17 @@
         bot.botTarget = getMostDangerousTarget(bot);
       }
 
-      const driveTarget = getBotDriveTarget(bot);
-      const className = getTankClassKey(bot);
+      const siegeTargetDistance = tankIsAlive(bot.botTarget) ? getDistanceBetween(bot, bot.botTarget) : Infinity;
+      const siegeHoldPosition = Boolean(bot.siegeMode && selectedBattleMode.id !== "war"
+        && siegeTargetDistance >= 220 && siegeTargetDistance <= 650 && canTankSeeTank(bot, bot.botTarget));
+      setTankSiegeMode(bot, siegeHoldPosition);
+      const driveTarget = siegeHoldPosition ? bot : getBotDriveTarget(bot);
       const wheeled = tankIsWheeled(bot);
       const personality = getBotPersonality(bot);
       const mobilityBroken = tankMobilityIsBroken(bot);
       let attemptedDrive = false;
+
+      updateBotGunAim(bot, bot.botTarget || getNearestEnemyTarget(bot), delta, mobilityBroken);
 
       if (driveTarget) {
         const navigationTarget = getBotNavigationPoint(bot, driveTarget, delta);
@@ -2307,27 +2590,12 @@
           speedMultiplier = 0.72 * personality.speedMultiplier;
         }
 
-        if (!wheeled && !mobilityBroken) {
+        if (!wheeled && !mobilityBroken && !siegeHoldPosition) {
           bot.angle = rotateAngleToward(bot.angle, desiredAngle, bot.turnSpeed * delta);
         }
 
         bot.botTarget = getMostDangerousTarget(bot);
-
-        if (bot.botTarget) {
-          const turretAngle = Math.atan2(bot.botTarget.y - bot.y, bot.botTarget.x - bot.x);
-
-          if (bot.hasTurret && !tankModuleIsBroken(bot, "turret")) {
-            bot.turretAngle = rotateAngleToward(bot.turretAngle, turretAngle, bot.turretTurnSpeed * delta);
-          } else if (!mobilityBroken && (className === "\u041f\u0422" || className === "\u041f\u0422-\u0421\u0410\u0423" || tankIsArtillery(bot))) {
-            bot.angle = rotateAngleToward(bot.angle, turretAngle, bot.turnSpeed * delta);
-            bot.turretAngle = bot.angle;
-          } else if (!tankModuleIsBroken(bot, "turret")) {
-            bot.turretAngle = bot.angle;
-          }
-          fireBotShell(bot, bot.botTarget);
-        } else {
-          bot.turretAngle = bot.angle;
-        }
+        updateBotGunAim(bot, bot.botTarget || getNearestEnemyTarget(bot), delta, mobilityBroken);
 
         const angleError = Math.abs(normalizeAngle(desiredAngle - bot.angle));
         const canDrive = angleError < Math.PI * 0.55;
@@ -2336,6 +2604,9 @@
           let moved = true;
 
           attemptedDrive = true;
+          if (!mobilityBroken && canDrive && bot.botAvoidTimer <= 0 && Math.hypot(driveTarget.x - bot.x, driveTarget.y - bot.y) > 240) {
+            activateTankRocketBooster(bot);
+          }
           if (wheeled) {
             const steerError = normalizeAngle(desiredAngle - bot.angle);
             const steeringInput = clampNumber(steerError * 1.65, -1, 1);
@@ -2345,8 +2616,8 @@
             bot.speed *= speedMultiplier;
             moved = moveWheeledTank(bot, steeringInput, throttle, delta);
             bot.speed = originalSpeed;
-          } else if (canDrive) {
-            moved = moveTank(bot, bot.speed * speedMultiplier * delta);
+          } else {
+            moved = moveTrackedTank(bot, canDrive ? 1 : 0, delta, speedMultiplier);
           }
 
           if (!moved) {
@@ -2358,12 +2629,16 @@
             bot.botPathPoint = chooseBestDetourPoint(bot, driveTarget);
             bot.botPathTimer = 0.45;
           }
+        } else if (!wheeled) {
+          moveTrackedTank(bot, 0, delta);
         }
       } else {
         if (wheeled) {
           moveWheeledTank(bot, 0, 0, delta);
+        } else {
+          moveTrackedTank(bot, 0, delta);
         }
-        bot.turretAngle = bot.angle;
+        updateBotGunAim(bot, bot.botTarget || getNearestEnemyTarget(bot), delta, mobilityBroken);
       }
 
       updateTankStuckRecovery(bot, attemptedDrive, delta);
@@ -2765,21 +3040,6 @@
         battleState.stats.shots += 1;
       }
 
-      const shotLogId = addBattleShotLog({
-        shooter: getReplayTankLabel(tank),
-        shooterTeam: tank.team,
-        shell: shell.type,
-        damage: damage,
-        from: { x: Math.round(tank.x), y: Math.round(tank.y) },
-        to: targetPoint
-          ? { x: Math.round(targetPoint.x), y: Math.round(targetPoint.y) }
-          : {
-            x: Math.round(tank.x + Math.cos(angle) * 900),
-            y: Math.round(tank.y + Math.sin(angle) * 900)
-          },
-        result: "\u0432 \u043f\u043e\u043b\u0451\u0442\u0435"
-      });
-
       battleState.projectiles.push({
         x: startX,
         y: startY,
@@ -2790,7 +3050,6 @@
         radius: fireShell ? 18 : guidedMissile ? 9 : 5,
         team: tank.team,
         owner: tank,
-        shotLogId,
         shell: projectileShell,
         damage,
         fire: fireShell,
@@ -2818,7 +3077,7 @@
       const forwardY = dy / distance;
       const sideX = -forwardY;
       const sideY = forwardX;
-      const spread = Math.max(0, normalizePositiveFloat(tank.gunSpreadRadians || 0));
+      const spread = getTankGunSpreadRadians(tank);
       const lateralOffset = (Math.random() * 2 - 1) * distance * spread;
       const longitudinalOffset = (Math.random() * 2 - 1) * distance * spread * 3;
 
@@ -2859,7 +3118,7 @@
       const shellCount = usesBurstClip ? 1 : Math.max(1, normalizeNumber(tank.shellsPerShot || 1) || 1);
       const spreadStep = usesFire ? 0.075 : shellCount > 1 ? 0.035 : 0;
       const spreadStart = -spreadStep * (shellCount - 1) / 2;
-      const gunSpread = Math.max(0, normalizePositiveFloat(tank.gunSpreadRadians || 0));
+      const gunSpread = getTankGunSpreadRadians(tank);
       const spentShells = getTankShotShellCost(tank, shell);
 
       if (!spendBattleShellAmmo(tank, shell, spentShells)) {
@@ -3005,20 +3264,10 @@
           || projectile.x > battleState.mapWidth
           || projectile.y > battleState.mapHeight
         ) {
-          updateBattleShotLog(projectile.shotLogId, {
-            result: "\u043f\u0440\u043e\u043c\u0430\u0445",
-            end: { x: Math.round(projectile.x), y: Math.round(projectile.y) },
-            distance: Math.round(traveledDistance)
-          });
           return false;
         }
 
         if (projectileHitsObstacle(projectile)) {
-          updateBattleShotLog(projectile.shotLogId, {
-            result: "\u043f\u0440\u0435\u043f\u044f\u0442\u0441\u0442\u0432\u0438\u0435",
-            end: { x: Math.round(projectile.x), y: Math.round(projectile.y) },
-            distance: Math.round(traveledDistance)
-          });
           return false;
         }
 
@@ -3033,23 +3282,11 @@
             ));
 
         if (projectile.artilleryTarget && reachedArtilleryTarget && !target) {
-          updateBattleShotLog(projectile.shotLogId, {
-            result: "промах",
-            end: { x: Math.round(projectile.x), y: Math.round(projectile.y) },
-            distance: Math.round(traveledDistance)
-          });
           return false;
         }
 
         if (target) {
           if (target.team === projectile.team && selectedBattleMode.id !== "survival") {
-            updateBattleShotLog(projectile.shotLogId, {
-              result: "\u0441\u043e\u044e\u0437\u043d\u0438\u043a",
-              target: getReplayTankLabel(target),
-              targetTeam: target.team,
-              end: { x: Math.round(projectile.x), y: Math.round(projectile.y) },
-              distance: Math.round(traveledDistance)
-            });
             return false;
           }
 
@@ -3064,6 +3301,16 @@
           if (target === battleState.player && battleState.stats) {
             battleState.stats.damageReceived += Math.min(target.health, finalDamage);
             battleState.stats.blockedDamage += blockedDamage;
+            if (!projectile.fire) {
+              if (penetrated) {
+                battleState.stats.incomingPenetrations += 1;
+              } else {
+                battleState.stats.incomingNonPenetrations += 1;
+                const blockedRatio = projectile.damage / Math.max(1, normalizeNumber(target.maxHealth));
+                const blockedTier = blockedRatio < 0.3 ? 0 : blockedRatio <= 1.4 ? 1 : blockedRatio <= 2 ? 2 : 3;
+                battleState.stats.armorBounceTiers[blockedTier] += 1;
+              }
+            }
           }
 
           if (projectile.owner?.isBot && projectile.owner.team === "ally" && battleState.stats && target.team === "enemy" && canTankSeeTank(battleState.player, target)) {
@@ -3072,16 +3319,27 @@
 
           if (projectile.owner === battleState.player && battleState.stats) {
             battleState.stats.hits += 1;
+            if (!projectile.fire) {
+              if (penetrated) {
+                battleState.stats.penetrations += 1;
+              } else {
+                battleState.stats.nonPenetrations += 1;
+                const damageRatio = projectile.damage / Math.max(1, normalizeNumber(target.maxHealth));
+                const tier = damageRatio < 0.3 ? 0 : damageRatio <= 1.4 ? 1 : damageRatio <= 2 ? 2 : 3;
+                battleState.stats.nonPenetrationTiers[tier] += 1;
+              }
+            }
 
             if (finalDamage > 0) {
               const dealtDamage = Math.min(target.health, finalDamage);
+              const killed = target.health > 0 && target.health - finalDamage <= 0;
 
               battleState.stats.damage += dealtDamage;
               if (dealtDamage > 0 && battleState.tutorial.enabled) {
                 battleState.tutorial.dealtDamage = true;
               }
 
-              if (target.health > 0 && target.health - finalDamage <= 0) {
+              if (killed) {
                 battleState.stats.kills += 1;
               }
             }
@@ -3089,29 +3347,8 @@
 
           if (finalDamage > 0) {
             const moduleTitle = applyProjectileModuleDamage(target, projectile, finalDamage);
-            updateBattleShotLog(projectile.shotLogId, {
-              result: penetrated ? "\u043f\u0440\u043e\u0431\u0438\u043b" : "\u0444\u0443\u0433\u0430\u0441",
-              target: getReplayTankLabel(target),
-              targetTeam: target.team,
-              end: { x: Math.round(projectile.x), y: Math.round(projectile.y) },
-              distance: Math.round(traveledDistance),
-              penetrated,
-              finalDamage,
-              blockedDamage,
-              module: moduleTitle
-            });
             damageTank(target, finalDamage);
           } else {
-            updateBattleShotLog(projectile.shotLogId, {
-              result: "\u043d\u0435 \u043f\u0440\u043e\u0431\u0438\u043b",
-              target: getReplayTankLabel(target),
-              targetTeam: target.team,
-              end: { x: Math.round(projectile.x), y: Math.round(projectile.y) },
-              distance: Math.round(traveledDistance),
-              penetrated: false,
-              finalDamage: 0,
-              blockedDamage
-            });
           }
 
           return projectile.fire;
@@ -3217,52 +3454,6 @@
       return Math.round(stats.damage * 0.05);
     }
 
-    function loadBattleReplays() {
-      const stored = parseStoredJson("battleReplays", []);
-
-      return Array.isArray(stored) ? stored : [];
-    }
-
-    function saveBattleReplay(result, stats, tank) {
-      const replay = {
-        id: `${Date.now()}-${Math.floor(Math.random() * 10000)}`,
-        date: new Date().toISOString(),
-        result,
-        mode: selectedBattleMode.title,
-        tank: tank?.name || selectedTank?.name || "-",
-        map: battleState.mapPreset?.title || battleState.mapPreset?.id || "-",
-        summary: {
-          damage: normalizeNumber(stats.damage),
-          received: normalizeNumber(stats.damageReceived),
-          kills: normalizeNumber(stats.kills),
-          shots: normalizeNumber(stats.shots),
-          hits: normalizeNumber(stats.hits),
-          experience: normalizeNumber(stats.experience),
-          silver: normalizeNumber(stats.silver)
-        },
-        shots: (stats.shotLog || []).map((shot) => ({
-          id: shot.id,
-          time: shot.time,
-          shooter: shot.shooter,
-          shooterTeam: shot.shooterTeam,
-          target: shot.target || "-",
-          targetTeam: shot.targetTeam || "",
-          shell: shot.shell,
-          result: shot.result,
-          damage: normalizeNumber(shot.finalDamage || 0),
-          blocked: normalizeNumber(shot.blockedDamage || 0),
-          module: shot.module || "",
-          from: shot.from,
-          to: shot.end || shot.to,
-          distance: normalizeNumber(shot.distance || 0),
-          penetrated: shot.penetrated === true
-        }))
-      };
-      const replays = [replay, ...loadBattleReplays()].slice(0, 5);
-
-      setCookie("battleReplays", JSON.stringify(replays));
-    }
-
     function recordBattleStats(result, stats, tank) {
       const tankId = tank ? String(tank.id) : "unknown";
       const tankStats = {
@@ -3318,7 +3509,6 @@
         calculateBattleMasteryLevel(result, stats, tank)
       );
       playerStats.tanks[tankId] = tankStats;
-      saveBattleReplay(result, stats, tank);
       savePlayerStats();
     }
 
@@ -3679,10 +3869,12 @@
     function updateBattle(delta) {
       updateBotTeamCommands(delta);
       updateReloadTimers(delta);
+      updateRocketBoosterTimers(delta);
       updateTankFires(delta);
       updateSurvivalBuffs(delta);
       updateWarRespawns(delta);
       updatePlayerTank(delta);
+      updateSiegeModeStabilization(delta);
       if (battleState.fireHeld && playerUsesHeldFire()) {
         firePlayerShell();
       }
@@ -3691,6 +3883,7 @@
         .filter((tank) => tank.isBot)
         .forEach((tank) => updateBotTank(tank, delta));
       battleState.enemies.forEach((tank) => updateBotTank(tank, delta));
+      updateWaterRocking(delta);
       updateProjectiles(delta);
       updateSpotting();
       if (selectedBattleMode.id === "war") {

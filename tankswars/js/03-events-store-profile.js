@@ -82,10 +82,14 @@
     }
 
     function oiExperimentalEventIsActive(date = new Date()) {
-      return date.getFullYear() === oiExperimentalEvent.year
-        && date.getMonth() === oiExperimentalEvent.month
-        && date.getDate() >= oiExperimentalEvent.fromDay
-        && date.getDate() <= oiExperimentalEvent.toDay;
+      const start = new Date(oiExperimentalEvent.startYear, oiExperimentalEvent.startMonth, oiExperimentalEvent.startDay, 0, 0, 0, 0);
+      const end = new Date(oiExperimentalEvent.endYear, oiExperimentalEvent.endMonth, oiExperimentalEvent.endDay, 23, 59, 59, 999);
+      return date >= start && date <= end;
+    }
+
+    function oiExperimentalEventHasEnded(date = new Date()) {
+      const end = new Date(oiExperimentalEvent.endYear, oiExperimentalEvent.endMonth, oiExperimentalEvent.endDay, 23, 59, 59, 999);
+      return date > end;
     }
 
     function oiExperimentalEventModeIsEligible(mode = selectedBattleMode) {
@@ -161,11 +165,21 @@
       }
 
       state.claimedStageIds.push(stage.id);
-      playerResources.blueprints += oiExperimentalEvent.stageRewardBlueprints;
-      playerResources.silver += oiExperimentalEvent.stageRewardSilver;
+      const rewardTank = stage.rewardTankName
+        ? loadedTanks.find((tank) => normalizeTankName(tank.name) === normalizeTankName(stage.rewardTankName))
+        : null;
+
+      if (rewardTank) {
+        rewardTank.state = 2;
+        saveTankState(rewardTank);
+      } else {
+        playerResources.blueprints += oiExperimentalEvent.stageRewardBlueprints;
+        playerResources.silver += oiExperimentalEvent.stageRewardSilver;
+      }
       saveOiExperimentalEventState(state);
       savePlayerResources();
       renderTopBar();
+      renderTankBar(loadedTanks);
       return true;
     }
 
@@ -742,10 +756,10 @@
       return {
         createdAt: now,
         contracts: [
-          { id: "blueprints", title: "Контракт на чертежи", metric: "damage", target: 12000, progress: 0, reward: { blueprints: 120 }, expiresAt: now + dayMs * 3, claimed: false },
-          { id: "gold", title: "Контракт на золото", metric: "wins", target: 8, progress: 0, reward: { gold: 350 }, expiresAt: now + dayMs * 5, claimed: false },
-          { id: "silver", title: "Контракт на серебро", metric: "battles", target: 15, progress: 0, reward: { silver: 55000 }, expiresAt: now + dayMs * 4, claimed: false },
-          { id: "tank", title: "Сложный контракт на танк", metric: "roleBonus", target: 3000, progress: 0, reward: { tank: true }, expiresAt: now + dayMs * 10, claimed: false }
+          { id: "blueprints", title: "Контракт на чертежи", description: "Нанесите 12 000 единиц урона", metric: "damage", target: 12000, progress: 0, reward: { blueprints: 120 }, expiresAt: now + dayMs * 3, claimed: false },
+          { id: "gold", title: "Контракт на золото", description: "Победите в 8 боях", metric: "wins", target: 8, progress: 0, reward: { gold: 350 }, expiresAt: now + dayMs * 5, claimed: false },
+          { id: "silver", title: "Контракт на серебро", description: "Проведите 15 боёв", metric: "battles", target: 15, progress: 0, reward: { silver: 55000 }, expiresAt: now + dayMs * 4, claimed: false },
+          { id: "tank", title: "Сложный контракт на танк", description: "Заработайте 3 000 ролевого опыта", metric: "roleBonus", target: 3000, progress: 0, reward: { tank: true }, expiresAt: now + dayMs * 10, claimed: false }
         ]
       };
     }
@@ -887,7 +901,14 @@
         button.disabled = contract.claimed || expired || contract.progress < contract.target;
         button.addEventListener("click", () => claimContract(contract.id));
         card.append(
-          document.createTextNode(contract.title),
+          Object.assign(document.createElement("div"), {
+            className: "contractTitle",
+            textContent: contract.title
+          }),
+          Object.assign(document.createElement("div"), {
+            className: "contractDescription",
+            textContent: contract.description
+          }),
           Object.assign(document.createElement("div"), {
             className: "contractMeta",
             textContent: `${formatStoredNumber(contract.progress)} / ${formatStoredNumber(contract.target)} | ${getContractRewardText(contract)} | ${hoursLeft} ч.`
@@ -973,6 +994,8 @@
       const progressTrack = document.createElement("div");
       const progressFill = document.createElement("div");
       const progressText = document.createElement("div");
+      const stageSummary = document.createElement("div");
+      const offers = document.createElement("div");
       const button = document.createElement("button");
       const state = getOiExperimentalEventState();
       const completed = getOiExperimentalCompletedStageCount(state);
@@ -986,17 +1009,32 @@
       progressTrack.className = "oiEventProgressTrack";
       progressFill.className = "oiEventProgressFill";
       progressText.className = "oiEventProgressText";
+      stageSummary.className = "oiEventStageSummary";
+      offers.className = "oiEventOffers";
       button.className = "oiEventPrimaryButton";
       button.type = "button";
-      eyebrow.textContent = `Ограниченное событие · 1–7 августа ${oiExperimentalEvent.year}`;
+      eyebrow.textContent = "Ограниченное событие · 15 декабря–5 января";
       title.textContent = oiExperimentalEvent.title;
       text.textContent = oiExperimentalEvent.subtitle;
       progressFill.style.width = `${completed / oiExperimentalEvent.stages.length * 100}%`;
       progressText.textContent = `${completed} / ${oiExperimentalEvent.stages.length} этапов · Награда: ${oiExperimentalEvent.rewardTankName}`;
+      oiExperimentalEvent.stages.forEach((stage, index) => {
+        const stageItem = document.createElement("article");
+        const stageTitle = document.createElement("strong");
+        const stageTask = document.createElement("span");
+        const stageReward = document.createElement("small");
+        stageItem.className = `oiEventStageSummaryItem ${state.claimedStageIds.includes(stage.id) ? "claimed" : ""}`.trim();
+        stageTitle.textContent = `Этап ${index + 1} · ${stage.title}`;
+        stageTask.textContent = stage.description;
+        stageReward.textContent = `Награда: ${stage.rewardTankName || stage.rewardText || "ресурсы"}`;
+        stageItem.append(stageTitle, stageTask, stageReward);
+        stageSummary.append(stageItem);
+      });
+      offers.textContent = "В магазине: зимний контейнер Будапешта — 1 000 золота, шанс БЗ-155; Nexor — 25 000 золота до 5 января.";
       button.textContent = state.rewardClaimed ? "Открыть завершённое событие" : active ? "Открыть событие" : "Подробнее о событии";
       button.addEventListener("click", openOiExperimentalEventDetails);
       progressTrack.append(progressFill);
-      content.append(eyebrow, title, text, progressTrack, progressText, button);
+      content.append(eyebrow, title, text, progressTrack, progressText, stageSummary, offers, button);
       panel.append(content);
       return panel;
     }
@@ -1031,7 +1069,7 @@
       description.textContent = stage.description;
       progressFill.style.width = `${progress / stage.target * 100}%`;
       progressText.textContent = `${formatStoredNumber(progress)} / ${formatStoredNumber(stage.target)}`;
-      reward.textContent = `Награда: +${formatStoredNumber(oiExperimentalEvent.stageRewardBlueprints)} чертежей · +${formatStoredNumber(oiExperimentalEvent.stageRewardSilver)} серебра`;
+      reward.textContent = `Награда: ${stage.rewardTankName || stage.rewardText || `+${formatStoredNumber(oiExperimentalEvent.stageRewardSilver)} серебра`}`;
       button.textContent = claimed ? "Получено" : complete ? "Забрать награду" : "В процессе";
       button.disabled = claimed || !complete;
       button.addEventListener("click", () => {
@@ -1087,19 +1125,19 @@
       backButton.type = "button";
       finalButton.type = "button";
       backButton.textContent = "← К событиям";
-      eyebrow.textContent = `Секретный проект · 1–7 августа ${oiExperimentalEvent.year}`;
+      eyebrow.textContent = "Зимняя кампания · 15 декабря–5 января";
       title.textContent = oiExperimentalEvent.title;
-      text.textContent = "Завершите пять инженерных этапов, соберите прототип и получите коллекционный O-I Experimental. Прогресс учитывается во всех боевых режимах, кроме тренировки и тест-драйва.";
-      status.textContent = state.rewardClaimed ? "Награда получена" : active ? "Событие активно" : new Date() < new Date(oiExperimentalEvent.year, oiExperimentalEvent.month, oiExperimentalEvent.fromDay) ? "Скоро начнётся" : "Событие завершено";
+      text.textContent = "Пройдите три этапа зимней кампании, получите Т-34-85 НГ и КВ-2 НГ, а за полное завершение — коллекционный Т-22 ср. Прогресс учитывается во всех боевых режимах, кроме тренировки и тест-драйва.";
+      status.textContent = state.rewardClaimed ? "Награда получена" : active ? "Событие активно" : new Date() < new Date(oiExperimentalEvent.startYear, oiExperimentalEvent.startMonth, oiExperimentalEvent.startDay) ? "Скоро начнётся" : "Событие завершено";
       overallFill.style.width = `${completed / oiExperimentalEvent.stages.length * 100}%`;
       finalTitle.textContent = "Главная награда";
-      finalText.textContent = `${oiExperimentalEvent.rewardTankName} · коллекционный тяжёлый танк · +${formatStoredNumber(oiExperimentalEvent.finalRewardGold)} золота`;
-      finalButton.textContent = state.rewardClaimed ? "Получено" : completed >= oiExperimentalEvent.stages.length ? "Получить O-I Experimental" : `Завершите все этапы (${completed}/${oiExperimentalEvent.stages.length})`;
+      finalText.textContent = `${oiExperimentalEvent.rewardTankName} · коллекционный средний танк`;
+      finalButton.textContent = state.rewardClaimed ? "Получено" : completed >= oiExperimentalEvent.stages.length ? `Получить ${oiExperimentalEvent.rewardTankName}` : `Завершите все этапы (${completed}/${oiExperimentalEvent.stages.length})`;
       finalButton.disabled = state.rewardClaimed || completed < oiExperimentalEvent.stages.length;
       backButton.addEventListener("click", renderEventsScreen);
       finalButton.addEventListener("click", () => {
         if (claimOiExperimentalFinalReward()) {
-          showGameNotification(`${oiExperimentalEvent.title}: O-I Experimental получен`, "success");
+          showGameNotification(`${oiExperimentalEvent.title}: ${oiExperimentalEvent.rewardTankName} получен`, "success");
           openOiExperimentalEventDetails();
         }
       });
@@ -1154,7 +1192,15 @@
 
       overlayContent.textContent = "";
       screen.className = "dailyScreen";
-      screen.append(createOiExperimentalEventCard(), createVictoryDayEventPanel(), createDailyRewardPanel(), createDailyTaskPanel(), createBattlePassPanel(), createContractsPanel());
+      const panels = [];
+      if (!oiExperimentalEventHasEnded()) {
+        panels.push(createOiExperimentalEventCard());
+      }
+      if (victoryDayEventIsActive()) {
+        panels.push(createVictoryDayEventPanel());
+      }
+      panels.push(createDailyRewardPanel(), createDailyTaskPanel(), createBattlePassPanel(), createContractsPanel());
+      screen.append(...panels);
       overlayContent.append(screen);
     }
 
@@ -1163,7 +1209,50 @@
     }
 
     function getStoreContainerDefinitions() {
-      return [
+      const definitions = [
+        {
+          id: "gift",
+          name: giftContainerName,
+          price: giftContainerGoldPrice,
+          tankDropChance: giftContainerTankDropChance,
+          bonusTankDropChance: giftContainerPremiumDropChance,
+          tankPool: loadedTanks.filter((tank) => tank.name === "БЗ-155" && !tank.developerOnly),
+          bonusTankPool: getPremiumStoreTanks(),
+          resourceRewardProfile: {
+            outcomes: [
+              { type: "gold", chance: 0.1, amount: 1000 },
+              { type: "gold", chance: 0.1, amount: 2000 },
+              { type: "gold", chance: 0.05, amount: 5000 },
+              { type: "gold", chance: 0.05, amount: 10000 },
+              { type: "gold", chance: 0.03, amount: 25000 },
+              { type: "gold", chance: 0.03, amount: 50000 },
+              { type: "gold", chance: 0.02, amount: 100000 },
+              { type: "gold", chance: 0.015, amount: 150000 },
+              { type: "gold", chance: 0.004, amount: 250000 },
+              { type: "gold", chance: 0.001, amount: 1000000 },
+              { type: "silver", chance: 0.1, amount: 10000 },
+              { type: "silver", chance: 0.1, amount: 20000 },
+              { type: "silver", chance: 0.05, amount: 50000 },
+              { type: "silver", chance: 0.05, amount: 100000 },
+              { type: "silver", chance: 0.03, amount: 250000 },
+              { type: "silver", chance: 0.03, amount: 500000 },
+              { type: "silver", chance: 0.02, amount: 1000000 },
+              { type: "silver", chance: 0.015, amount: 1500000 },
+              { type: "silver", chance: 0.004, amount: 2500000 },
+              { type: "silver", chance: 0.001, amount: 10000000 },
+              { type: "blueprints", chance: 0.1, amount: 100 },
+              { type: "blueprints", chance: 0.05, amount: 150 },
+              { type: "blueprints", chance: 0.03, amount: 250 },
+              { type: "blueprints", chance: 0.015, amount: 500 },
+              { type: "blueprints", chance: 0.005, amount: 1000 }
+            ]
+          },
+          bundleOffers: [
+            { count: 5, price: 20000 },
+            { count: 15, price: 50000 }
+          ],
+          resourceRewardTypes: ["gold", "silver", "blueprints"]
+        },
         {
           id: "all",
           name: containerName,
@@ -1184,19 +1273,45 @@
           id: "russo-balt-type-c",
           name: russoBaltContainerName,
           price: russoBaltContainerGoldPrice,
-          tankDropChance: russoBaltContainerTankDropChance,
           resourceRewardTypes: russoBaltContainerResourceRewardTypes,
           duplicateTankCompensation: russoBaltContainerDuplicateCompensation,
-          tankPool: loadedTanks.filter((tank) => russoBaltContainerTankNames.includes(tank.name) && !tank.developerOnly)
+          tankDropChances: russoBaltContainerTankDrops,
+          tankPool: loadedTanks.filter((tank) => russoBaltContainerTankDrops.some((drop) => drop.name === tank.name) && !tank.developerOnly)
         }
       ];
+      if (oiExperimentalEventIsActive()) {
+        definitions.unshift({
+          id: "winter-budapest",
+          name: "Зимний контейнер Будапешта",
+          price: 1000,
+          tankDropChance: 0.1,
+          tankPool: loadedTanks.filter((tank) => tank.name === "БЗ-155" && !tank.developerOnly),
+          resourceRewardTypes: ["gold", "silver", "blueprints"]
+        });
+      }
+      return definitions;
+    }
+
+    function getStoreContainerDescription(containerDefinition) {
+      const descriptions = {
+        gift: "Новогодний подарок Tanks Wars к 2027 году! Внутри — три ресурсных приза и шанс получить БЗ-155 или премиум-танк. Откройте контейнер и начните новый год с пополнением ангара и запасов.",
+        all: "Трофейный набор Tanks Wars: полезные запасы для экипажа и шанс пополнить ангар техникой со всего мира.",
+        is4: "Контейнер серии ИС-4 хранит полевые запасы и особые машины, созданные на основе легендарного тяжёлого танка.",
+        "russo-balt-type-c": "Имперский запас чертежей и серебра с редкими машинами Руссо-Балтийской коллекции Tanks Wars.",
+        "winter-budapest": "Зимний контейнер Будапешта хранит сезонные запасы и особую машину из праздничной коллекции Tanks Wars."
+      };
+
+      return descriptions[containerDefinition.id] || "Контейнер Tanks Wars с запасами для ангара и особым трофеем.";
     }
 
     function getPremiumStoreTanks() {
-      return loadedTanks.filter((tank) => tank.premium && !tank.developerOnly);
+      return loadedTanks.filter((tank) => tank.premium && !tank.developerOnly && (tank.name !== "Nexor" || oiExperimentalEventIsActive()));
     }
 
     function getPremiumTankGoldPrice(tank) {
+      if (tank?.name === "Nexor" && oiExperimentalEventIsActive()) {
+        return 25000;
+      }
       const level = Math.max(1, Math.min(10, normalizeNumber(tank?.level || 1) || 1));
 
       return premiumTankGoldPricesByLevel[level] || premiumTankGoldPricesByLevel[10];
@@ -1232,6 +1347,7 @@
 
       playerResources[currency] -= price;
       tank.state = 2;
+      loadTankAmmo(tank);
       selectedTank = tank;
       savePlayerResources();
       saveTankState(tank);
@@ -1260,7 +1376,9 @@
       goldButton.className = "storeActionButton premiumStoreButton";
       blueprintButton.className = "storeActionButton premiumStoreButton";
       name.textContent = tank.name;
-      meta.textContent = `${toRoman(tank.level)} \u0443\u0440\u043e\u0432\u0435\u043d\u044c | ${tank.className || "-"} | ${tank.nation || "-"}`;
+      meta.textContent = tank.name === "Nexor" && oiExperimentalEventIsActive()
+        ? "Зимняя продажа · до 5 января · 25 000 золота"
+        : `${toRoman(tank.level)} \u0443\u0440\u043e\u0432\u0435\u043d\u044c | ${tank.className || "-"} | ${tank.nation || "-"}`;
       goldButton.textContent = owned ? "\u0412 \u0430\u043d\u0433\u0430\u0440\u0435" : `\u041a\u0443\u043f\u0438\u0442\u044c: ${formatStoredNumber(goldPrice)} \u0437\u043e\u043b\u043e\u0442\u0430`;
       blueprintButton.textContent = owned ? "\u041f\u043e\u043b\u0443\u0447\u0435\u043d" : `\u041a\u0443\u043f\u0438\u0442\u044c: ${formatStoredNumber(blueprintPrice)} \u0447\u0435\u0440\u0442\u0435\u0436\u0435\u0439`;
       goldButton.disabled = owned || playerResources.gold < goldPrice;
@@ -1311,7 +1429,7 @@
     function getContainerResourceRewardTypes(containerDefinition) {
       const types = containerDefinition?.resourceRewardTypes;
 
-      return Array.isArray(types) && types.length > 0 ? types : ["gold", "blueprints"];
+      return Array.isArray(types) && types.length > 0 ? types : ["gold", "silver", "blueprints"];
     }
 
     function getContainerDuplicateCompensation(containerDefinition) {
@@ -1334,8 +1452,25 @@
       }[type] || "единиц";
     }
 
-    function createContainerResourceReward(resourceRewardTypes = ["gold", "blueprints"]) {
-      const type = pickRandomItem(resourceRewardTypes) || "blueprints";
+    function createContainerResourceReward(resourceRewardTypes = ["gold", "silver", "blueprints"], containerDefinition = null, selectedType = null) {
+      const profile = containerDefinition?.resourceRewardProfile;
+
+      if (Array.isArray(profile?.outcomes)) {
+        const eligibleOutcomes = profile.outcomes.filter((outcome) => !selectedType || outcome.type === selectedType);
+        const totalWeight = eligibleOutcomes.reduce((sum, outcome) => sum + outcome.chance, 0);
+        const roll = Math.random() * totalWeight;
+        let threshold = 0;
+        const outcome = eligibleOutcomes.find((entry) => {
+          threshold += entry.chance;
+          return roll < threshold;
+        }) || eligibleOutcomes[eligibleOutcomes.length - 1];
+        const amount = outcome.min === undefined
+          ? outcome.amount
+          : outcome.min + Math.floor(Math.random() * (outcome.max - outcome.min + 1));
+        return { type: outcome.type, amount };
+      }
+
+      const type = selectedType || pickRandomItem(resourceRewardTypes) || "blueprints";
 
       if (type === "gold") {
         return {
@@ -1525,21 +1660,68 @@
       panel.append(title, value);
     }
 
-    function aggregateContainerRewards(rewards) {
-      const tankRewards = rewards.filter((reward) => reward.type === "tank");
-      const resourceTotals = rewards.reduce((totals, reward) => {
-        if (reward.type === "gold" || reward.type === "silver" || reward.type === "blueprints") {
-          totals[reward.type] = normalizeNumber(totals[reward.type]) + normalizeNumber(reward.amount);
-        }
-        return totals;
-      }, {});
+    function rollContainerReward(containerDefinition) {
+      const tankPool = containerDefinition.tankPool;
+      const bonusTankPool = containerDefinition.bonusTankPool || [];
+      const bonusTankDrop = bonusTankPool.length > 0 && Math.random() < (containerDefinition.bonusTankDropChance || 0);
+      let regularTank = null;
 
-      ["gold", "silver", "blueprints"].forEach((type) => {
-        if (resourceTotals[type] > 0) {
-          tankRewards.push({ type, amount: resourceTotals[type] });
+      if (tankPool.length > 0) {
+        if (containerDefinition.tankDropChances) {
+          const roll = Math.random();
+          let threshold = 0;
+          for (const drop of containerDefinition.tankDropChances) {
+            threshold += drop.chance;
+            if (roll < threshold) {
+              regularTank = tankPool.find((tank) => tank.name === drop.name) || null;
+              break;
+            }
+          }
+        } else if (Math.random() < (containerDefinition.tankDropChance || 0)) {
+          regularTank = pickRandomItem(tankPool);
         }
+      }
+
+      if (bonusTankDrop || regularTank) {
+        const tank = bonusTankDrop ? pickRandomItem(bonusTankPool) : regularTank;
+        const wasOwned = tank.state === 2;
+        const compensation = wasOwned ? getContainerDuplicateCompensation(containerDefinition) : null;
+
+        tank.state = 2;
+        loadTankAmmo(tank);
+        saveTankState(tank);
+        selectedTank = tank;
+        if (compensation) playerResources[compensation.type] += compensation.amount;
+        return { type: "tank", tank, wasOwned, compensation };
+      }
+
+      const resourceTypes = getContainerResourceRewardTypes(containerDefinition);
+      const prizeCount = Math.min(resourceTypes.length, 2 + Math.floor(Math.random() * 2));
+      const profileOutcomes = containerDefinition.resourceRewardProfile?.outcomes;
+      const remainingTypes = [...resourceTypes];
+      const selectedTypes = [];
+
+      while (selectedTypes.length < prizeCount && remainingTypes.length > 0) {
+        const getTypeWeight = (type) => Array.isArray(profileOutcomes)
+          ? profileOutcomes.filter((outcome) => outcome.type === type).reduce((sum, outcome) => sum + outcome.chance, 0)
+          : 1;
+        const totalWeight = remainingTypes.reduce((sum, type) => sum + getTypeWeight(type), 0);
+        let roll = Math.random() * totalWeight;
+        let selectedIndex = remainingTypes.length - 1;
+        for (let index = 0; index < remainingTypes.length; index += 1) {
+          roll -= getTypeWeight(remainingTypes[index]);
+          if (roll < 0) {
+            selectedIndex = index;
+            break;
+          }
+        }
+        selectedTypes.push(remainingTypes.splice(selectedIndex, 1)[0]);
+      }
+
+      return selectedTypes.map((type) => createContainerResourceReward(resourceTypes, containerDefinition, type)).map((item) => {
+        playerResources[item.type] += item.amount;
+        return item;
       });
-      return tankRewards;
     }
 
     function openContainer(button, containerDefinition, containerCount = 1, purchasePrice = containerDefinition.price) {
@@ -1555,58 +1737,36 @@
         return;
       }
 
-      const tankPool = containerDefinition.tankPool;
-      const rewards = [];
-      let reward = null;
-
       button.disabled = true;
       button.dataset.opening = "1";
       playerResources.gold -= purchasePrice;
       savePlayerResources();
       renderTopBar();
-      const openingOverlay = showContainerOpeningScene();
+      let openedCount = 0;
+      const openNextContainer = () => {
+        const openingOverlay = showContainerOpeningScene();
+        const rewards = rollContainerReward(containerDefinition);
+        const reward = Array.isArray(rewards)
+          ? (rewards.length === 1 ? rewards[0] : rewards)
+          : rewards;
+        openedCount += 1;
 
-      for (let index = 0; index < containerCount; index += 1) {
-        if (tankPool.length > 0 && Math.random() < containerDefinition.tankDropChance) {
-          const tank = pickRandomItem(tankPool);
-          const wasOwned = tank.state === 2;
-          const compensation = wasOwned ? getContainerDuplicateCompensation(containerDefinition) : null;
-
-          tank.state = 2;
-          saveTankState(tank);
-          selectedTank = tank;
-          if (compensation) {
-            playerResources[compensation.type] += compensation.amount;
-          }
-          rewards.push({ type: "tank", tank, wasOwned, compensation });
-        } else {
-          const resourceRewards = Array.from(
-            { length: containerPrizeCount },
-            () => createContainerResourceReward(getContainerResourceRewardTypes(containerDefinition))
-          );
-
-          resourceRewards.forEach((item) => {
-            rewards.push(item);
-            playerResources[item.type] += item.amount;
+        window.setTimeout(() => {
+          savePlayerResources();
+          refreshSelectedTank();
+          renderTopBar();
+          renderTankBar(loadedTanks);
+          showContainerOpeningReward(openingOverlay, reward, containerDefinition, () => {
+            if (openedCount < containerCount) {
+              openNextContainer();
+              return;
+            }
+            button.dataset.opening = "0";
+            rerenderStoreScreen();
           });
-        }
-      }
-
-      reward = containerCount > 1 ? aggregateContainerRewards(rewards) : rewards;
-      if (reward.length === 1) {
-        reward = reward[0];
-      }
-
-      window.setTimeout(() => {
-        savePlayerResources();
-        refreshSelectedTank();
-        renderTopBar();
-        renderTankBar(loadedTanks);
-        showContainerOpeningReward(openingOverlay, reward, containerDefinition, () => {
-          button.dataset.opening = "0";
-          rerenderStoreScreen();
-        });
-      }, 1450);
+        }, 1450);
+      };
+      openNextContainer();
     }
 
     function initTabActivityCheck() {
@@ -1676,6 +1836,7 @@
               console.log("Yandex SDK initialized");
               window.ysdk = ysdk;
               window.lang = ysdk.environment.i18n.lang;
+              applyGameLanguage();
               initTabActivityCheck();
               resolve(ysdk);
             })
@@ -1751,12 +1912,138 @@
         });
     }
 
+    const containerPreviewAssets = {
+      gift: "./img/asseti/контейнеры/gift.png",
+      all: "./img/asseti/контейнеры/all.png",
+      is4: "./img/asseti/контейнеры/is4.png",
+      "russo-balt-type-c": "./img/asseti/контейнеры/imperial.png",
+      "winter-budapest": "./img/asseti/контейнеры/budapest-winter.png"
+    };
+
+    function showContainerPreview(containerDefinition) {
+      const previewOverlay = document.createElement("section");
+      const previewPanel = document.createElement("div");
+      const closeButton = document.createElement("button");
+      const visual = document.createElement("div");
+      const details = document.createElement("div");
+      const title = document.createElement("div");
+      const text = document.createElement("div");
+      const rewardTitle = document.createElement("div");
+      const rewardGrid = document.createElement("div");
+      const actions = document.createElement("div");
+      const buyButton = document.createElement("button");
+
+      previewOverlay.className = "containerPreviewOverlay";
+      previewOverlay.setAttribute("role", "dialog");
+      previewOverlay.setAttribute("aria-modal", "true");
+      previewPanel.className = "containerPreviewPanel";
+      closeButton.className = "containerPreviewClose";
+      closeButton.type = "button";
+      closeButton.textContent = "×";
+      closeButton.setAttribute("aria-label", "Закрыть содержимое контейнера");
+      visual.className = "containerPreviewVisual";
+      details.className = "containerPreviewDetails";
+      title.className = "storeTitle";
+      text.className = "storeText";
+      rewardTitle.className = "containerPreviewRewardTitle";
+      rewardGrid.className = "containerPreviewRewardGrid";
+      actions.className = "storeContainerActions";
+      buyButton.className = "storeActionButton";
+      buyButton.type = "button";
+      buyButton.textContent = `Открыть: ${formatStoredNumber(containerDefinition.price)} золота`;
+      buyButton.dataset.defaultLabel = buyButton.textContent;
+      buyButton.disabled = playerResources.gold < containerDefinition.price;
+      const closePreview = () => {
+        previewOverlay.remove();
+        screenOverlay.classList.remove("containerPreviewActive");
+      };
+
+      title.textContent = containerDefinition.name;
+      rewardTitle.textContent = "Содержимое контейнера";
+      text.textContent = getStoreContainerDescription(containerDefinition);
+
+      const tankRewards = [
+        ...(containerDefinition.tankPool || []).map((tank) => ({ tank, chance: containerDefinition.tankDropChances?.find((drop) => drop.name === tank.name)?.chance || ((containerDefinition.tankDropChance || 0) / Math.max(1, containerDefinition.tankPool.length)) })),
+        ...(containerDefinition.bonusTankPool || []).map((tank) => ({ tank, chance: (containerDefinition.bonusTankDropChance || 0) / Math.max(1, containerDefinition.bonusTankPool.length) }))
+      ];
+
+      tankRewards.forEach(({ tank, chance }) => {
+        const rewardCard = document.createElement("div");
+        const chanceLabel = document.createElement("div");
+
+        rewardCard.className = "containerPreviewRewardCard containerPreviewTankReward";
+        rewardCard.append(createTankSlot(tank, false, () => {}));
+        chanceLabel.className = "containerPreviewRewardChance";
+        chanceLabel.textContent = `${(chance * 100).toLocaleString("ru-RU", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}%`;
+        rewardCard.append(chanceLabel);
+        rewardGrid.append(rewardCard);
+      });
+      const resourceTypes = getContainerResourceRewardTypes(containerDefinition);
+      resourceTypes.forEach((type) => {
+        const rewardCard = document.createElement("div");
+        const icon = document.createElement("img");
+        const chanceLabel = document.createElement("div");
+        const label = document.createElement("div");
+
+        rewardCard.className = `containerPreviewRewardCard containerPreviewResourceReward ${type}`;
+        icon.className = "containerPreviewRewardIcon";
+        icon.src = `./img/asseti/валюты/${type === "gold" ? "gold" : type === "silver" ? "silver" : "blueprints"}.png`;
+        icon.alt = getResourceRewardTitle(type);
+        chanceLabel.className = "containerPreviewRewardChance";
+        chanceLabel.textContent = "Не повторяется";
+        label.textContent = getResourceRewardTitle(type);
+        rewardCard.append(icon, label, chanceLabel);
+        rewardGrid.append(rewardCard);
+      });
+
+      closeButton.addEventListener("click", closePreview);
+      previewOverlay.addEventListener("click", (event) => {
+        if (event.target === previewOverlay) closePreview();
+      });
+      buyButton.addEventListener("click", () => {
+        closePreview();
+        openContainer(buyButton, containerDefinition);
+      });
+      actions.append(buyButton);
+
+      const bundleOffers = containerDefinition.bundleOffers || (containerDefinition.bundleCount
+        ? [{ count: containerDefinition.bundleCount, price: containerDefinition.bundlePrice }]
+        : []);
+      bundleOffers.forEach(({ count, price }) => {
+        const bundleButton = document.createElement("button");
+
+        bundleButton.type = "button";
+        bundleButton.className = "storeActionButton";
+        bundleButton.textContent = `Открыть ${count}: ${formatStoredNumber(price)} золота`;
+        bundleButton.dataset.defaultLabel = bundleButton.textContent;
+        bundleButton.disabled = playerResources.gold < price;
+        bundleButton.addEventListener("click", () => {
+          closePreview();
+          openContainer(bundleButton, containerDefinition, count, price);
+        });
+        actions.append(bundleButton);
+      });
+
+      const previewImage = document.createElement("img");
+
+      previewImage.className = "containerPreviewImage";
+      previewImage.src = containerPreviewAssets[containerDefinition.id] || "./img/asseti/container-preview.png";
+      previewImage.alt = `3D-контейнер ${containerDefinition.name}`;
+      visual.append(previewImage);
+      details.append(title, text, rewardTitle, rewardGrid, actions);
+      previewPanel.append(closeButton, visual, details);
+      previewOverlay.append(previewPanel);
+      screenOverlay.classList.add("containerPreviewActive");
+      screenOverlay.append(previewOverlay);
+    }
+
     function createStoreContainerCard(containerDefinition) {
       const panel = document.createElement("section");
       const title = document.createElement("div");
       const text = document.createElement("div");
       const actions = document.createElement("div");
       const button = document.createElement("button");
+      const giftImage = document.createElement("img");
 
       panel.className = "storePanel storeContainerCard";
       title.className = "storeTitle";
@@ -1764,34 +2051,86 @@
       actions.className = "storeContainerActions";
       button.className = "storeActionButton";
       button.type = "button";
+      giftImage.className = "storeGiftImage";
+      giftImage.src = containerPreviewAssets[containerDefinition.id] || "./img/asseti/podarok.png";
+      giftImage.alt = `Контейнер ${containerDefinition.name}`;
       title.textContent = containerDefinition.name;
-      const rewardTypes = getContainerResourceRewardTypes(containerDefinition).map((type) => getResourceRewardTitle(type).toLowerCase()).join(" и ");
-      const dropChance = (containerDefinition.tankDropChance * 100).toLocaleString("ru-RU", {
-        minimumFractionDigits: Number.isInteger(containerDefinition.tankDropChance * 100) ? 0 : 3,
-        maximumFractionDigits: 3
-      });
-      const duplicateCompensation = getContainerDuplicateCompensation(containerDefinition);
-
-      text.textContent = `Цена: ${formatStoredNumber(containerDefinition.price)} золота.${containerDefinition.bundleCount ? ` Набор из ${containerDefinition.bundleCount}: ${formatStoredNumber(containerDefinition.bundlePrice)} золота.` : ""} Награды: ${containerPrizeCount} приза из ${rewardTypes}. Шанс получить один из танков контейнера: ${dropChance}%. При повторном выпадении танка начисляется ${formatStoredNumber(duplicateCompensation.amount)} ${getResourceRewardUnit(duplicateCompensation.type)}.`;
-      button.textContent = `Открыть: ${formatStoredNumber(containerDefinition.price)} золота`;
+      text.textContent = getStoreContainerDescription(containerDefinition);
+      button.textContent = `Купить за ${formatStoredNumber(containerDefinition.price)} золота`;
       button.dataset.defaultLabel = button.textContent;
       button.disabled = playerResources.gold < containerDefinition.price;
-      button.addEventListener("click", () => openContainer(button, containerDefinition));
+      button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        openContainer(button, containerDefinition);
+      });
       actions.append(button);
 
-      if (containerDefinition.bundleCount) {
-        const bundleButton = document.createElement("button");
+      if (containerDefinition.id === "gift") {
+        panel.classList.add("giftContainerCard");
+        panel.append(giftImage);
+      }
+      panel.append(title, text, actions);
+      panel.setAttribute("role", "button");
+      panel.tabIndex = 0;
+      panel.addEventListener("click", () => showContainerPreview(containerDefinition));
+      panel.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          showContainerPreview(containerDefinition);
+        }
+      });
+      return panel;
+    }
 
-        bundleButton.type = "button";
-        bundleButton.className = "storeActionButton";
-        bundleButton.textContent = `Открыть ${containerDefinition.bundleCount}: ${formatStoredNumber(containerDefinition.bundlePrice)} золота`;
-        bundleButton.dataset.defaultLabel = bundleButton.textContent;
-        bundleButton.disabled = playerResources.gold < containerDefinition.bundlePrice;
-        bundleButton.addEventListener("click", () => openContainer(bundleButton, containerDefinition, containerDefinition.bundleCount, containerDefinition.bundlePrice));
-        actions.append(bundleButton);
+    function buyNexorBundle(button, tank) {
+      if (!tank || tank.state === 2) {
+        return;
+      }
+      if (playerResources.gold < nexorBundleGoldPrice) {
+        button.textContent = "Не хватает золота";
+        window.setTimeout(rerenderStoreScreen, 900);
+        return;
       }
 
-      panel.append(title, text, actions);
+      playerResources.gold -= nexorBundleGoldPrice;
+      playerResources.blueprints += nexorBundleBlueprints;
+      playerResources.silver += nexorBundleSilver;
+      tank.state = 2;
+      loadTankAmmo(tank);
+      selectedTank = tank;
+      savePlayerResources();
+      saveTankState(tank);
+      rerenderStoreScreen();
+      showGameNotification(`${nexorBundleName}: Nexor получен`, "success");
+    }
+
+    function createNexorBundlePanel() {
+      const panel = document.createElement("section");
+      const title = document.createElement("div");
+      const text = document.createElement("div");
+      const button = document.createElement("button");
+      const image = document.createElement("img");
+      const tank = loadedTanks.find((item) => item.name === "Nexor");
+      const owned = !tank || tank.state === 2;
+
+      panel.className = "storePanel storeContainerCard nexorBundlePanel";
+      title.className = "storeTitle";
+      text.className = "storeText";
+      button.className = "storeActionButton";
+      button.type = "button";
+      image.className = "nexorBundleImage";
+      image.src = "./img/tanki/Nexor.png";
+      image.onerror = () => {
+        image.onerror = null;
+        image.src = "./img/tanki/Nexor.svg";
+      };
+      image.alt = "Nexor";
+      title.textContent = nexorBundleName;
+      text.textContent = `Nexor + ${formatStoredNumber(nexorBundleBlueprints)} чертежей + ${formatStoredNumber(nexorBundleSilver)} серебра. Одноразовый комплект.`;
+      button.textContent = owned ? "Nexor уже в ангаре" : `Купить комплект: ${formatStoredNumber(nexorBundleGoldPrice)} золота`;
+      button.disabled = owned || playerResources.gold < nexorBundleGoldPrice;
+      button.addEventListener("click", () => buyNexorBundle(button, tank));
+      panel.append(image, title, text, button);
       return panel;
     }
 
@@ -1831,7 +2170,7 @@
       });
       containerSection.append(containerSectionTitle, containerList);
       adPanel.append(adTitle, adText, adButton);
-      screen.append(containerSection, adPanel, premiumPanel);
+      screen.append(containerSection, createNexorBundlePanel(), adPanel, premiumPanel);
       overlayContent.append(screen);
     }
 
@@ -1996,93 +2335,6 @@
       return row;
     }
 
-    function loadProfileBattleReplays() {
-      const stored = parseStoredJson("battleReplays", []);
-
-      return Array.isArray(stored) ? stored : [];
-    }
-
-    function formatReplayDate(value) {
-      const date = new Date(value);
-
-      if (Number.isNaN(date.getTime())) {
-        return "-";
-      }
-
-      return date.toLocaleString("ru-RU", {
-        day: "2-digit",
-        month: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit"
-      });
-    }
-
-    function createReplayShotRow(shot) {
-      const row = document.createElement("div");
-      const main = document.createElement("div");
-      const meta = document.createElement("div");
-      const value = document.createElement("div");
-      const start = shot.from || {};
-      const end = shot.to || {};
-
-      row.className = "profileTankRow";
-      main.className = "profileTankDetails";
-      meta.className = "profileTankMeta";
-      value.className = "profileTankValue";
-      main.textContent = `#${shot.id} ${shot.time || 0}\u0441: ${shot.shooter || "-"} -> ${shot.target || "-"} (${shot.shell || "-"})`;
-      meta.textContent = [
-        `\u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442: ${shot.result || "-"}`,
-        `\u043c\u043e\u0434\u0443\u043b\u044c: ${shot.module || "-"}`,
-        `\u043e\u0442 ${Math.round(start.x || 0)},${Math.round(start.y || 0)} \u0434\u043e ${Math.round(end.x || 0)},${Math.round(end.y || 0)}`
-      ].join(" | ");
-      value.textContent = shot.damage > 0 ? `${formatStoredNumber(shot.damage)} \u0443\u0440.` : shot.blocked > 0 ? `${formatStoredNumber(shot.blocked)} \u0431\u043b\u043e\u043a` : "-";
-      row.append(main, value);
-      main.append(meta);
-      return row;
-    }
-
-    function createReplayItem(replay) {
-      const item = document.createElement("details");
-      const summary = document.createElement("summary");
-      const shots = document.createElement("div");
-      const stats = replay.summary || {};
-
-      item.className = "profilePanel";
-      summary.className = "profileSectionTitle";
-      shots.className = "profileTankList";
-      summary.textContent = `${formatReplayDate(replay.date)} | ${replay.result === "victory" ? "\u041f\u043e\u0431\u0435\u0434\u0430" : "\u041f\u043e\u0440\u0430\u0436\u0435\u043d\u0438\u0435"} | ${replay.tank || "-"} | ${replay.mode || "-"} | \u0443\u0440\u043e\u043d ${formatStoredNumber(stats.damage || 0)} | ${formatStoredNumber(stats.hits || 0)}/${formatStoredNumber(stats.shots || 0)}`;
-
-      if ((replay.shots || []).length === 0) {
-        shots.append(createProfileStat("\u0412\u044b\u0441\u0442\u0440\u0435\u043b\u044b", "\u041d\u0435\u0442 \u0437\u0430\u043f\u0438\u0441\u0438"));
-      } else {
-        replay.shots.forEach((shot) => shots.append(createReplayShotRow(shot)));
-      }
-
-      item.append(summary, shots);
-      return item;
-    }
-
-    function createProfileReplaysPanel() {
-      const panel = document.createElement("section");
-      const title = document.createElement("div");
-      const list = document.createElement("div");
-      const replays = loadProfileBattleReplays();
-
-      panel.className = "profilePanel profileWide";
-      title.className = "profileSectionTitle";
-      list.className = "profileTankList";
-      title.textContent = "\u0420\u0435\u043f\u043b\u0435\u0438: \u043f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0435 5 \u0431\u043e\u0451\u0432";
-
-      if (replays.length === 0) {
-        list.append(createProfileStat("\u0420\u0435\u043f\u043b\u0435\u0438", "\u0421\u044b\u0433\u0440\u0430\u0439\u0442\u0435 \u0431\u043e\u0439, \u0447\u0442\u043e\u0431\u044b \u043f\u043e\u044f\u0432\u0438\u043b\u0430\u0441\u044c \u0437\u0430\u043f\u0438\u0441\u044c"));
-      } else {
-        replays.forEach((replay) => list.append(createReplayItem(replay)));
-      }
-
-      panel.append(title, list);
-      return panel;
-    }
-
     function renderProfileScreen() {
       const summary = getProfileSummary();
       const screen = document.createElement("div");
@@ -2201,7 +2453,7 @@
       }
 
       tanksPanel.append(tanksTitle, tanks);
-      screen.append(identityPanel, battlePanel, sessionPanel, techPanel, medalsPanel, createProfileReplaysPanel(), tanksPanel);
+      screen.append(identityPanel, battlePanel, sessionPanel, techPanel, medalsPanel, tanksPanel);
       overlayContent.append(screen);
     }
 

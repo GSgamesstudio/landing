@@ -16,17 +16,44 @@
     const battleBackButton = document.querySelector("#battleBackButton");
     const battleContext = battleCanvas.getContext("2d");
     const loadingFrames = [
-      "./img/asseti/loading0.png",
-      "./img/asseti/loading1.png",
-      "./img/asseti/loading2.png",
-      "./img/asseti/loading3.png"
+      "./img/asseti/loading-winter.png"
     ];
+
+    function applyAnnualCursor(date = new Date()) {
+      const winter = date.getMonth() === 11 || date.getMonth() <= 1;
+      const suffix = winter ? "-NE" : "";
+      const cursorFiles = {
+        default: `kursor${suffix}.svg`,
+        pointer: `kursor${suffix}.svg`,
+        disabled: `kursor-disabled${suffix}.svg`,
+        notAllowed: `kursor-not-allowed${suffix}.svg`,
+        text: `kursor-text${suffix}.svg`,
+        grab: `kursor-grab${suffix}.svg`,
+        grabbing: `kursor-grabbing${suffix}.svg`,
+        wait: `kursor-wait${suffix}.svg`,
+        move: `kursor-move${suffix}.svg`
+      };
+      const hotspots = { default: "12 12", pointer: "12 12", disabled: "12 12", notAllowed: "12 12", text: "12 12", grab: "12 12", grabbing: "12 12", wait: "12 12", move: "12 12" };
+      Object.entries(cursorFiles).forEach(([name, file]) => {
+        document.documentElement.style.setProperty(`--cursor-${name.replace(/([A-Z])/g, "-$1").toLowerCase()}`, `url("/img/asseti/${file}") ${hotspots[name]}, url("/img/asseti/cursor.png") 10 10, auto`);
+      });
+    }
+
+    applyAnnualCursor();
+    window.setInterval(applyAnnualCursor, 60 * 60 * 1000);
 
     const frameDelay = 1000;
     const containerTankDropChance = 0.05;
     const containerGoldPrice = 500;
-    const containerPrizeCount = 3;
     const containerName = "Все из всех";
+    const giftContainerName = "Подарок";
+    const giftContainerGoldPrice = 5000;
+    const giftContainerTankDropChance = 0.08;
+    const giftContainerPremiumDropChance = 0.02;
+    const nexorBundleName = "Комплект Nexor";
+    const nexorBundleGoldPrice = 25000;
+    const nexorBundleBlueprints = 25;
+    const nexorBundleSilver = 500000;
     const is4ContainerName = "Контейнер ИС-4";
     const is4ContainerGoldPrice = 1000;
     const is4ContainerTankDropChance = 0.1;
@@ -35,9 +62,11 @@
     const is4ContainerTankNames = ["ИС-4М", "ИС-4К", "ИС-4 С-70"];
     const russoBaltContainerName = "Имперский";
     const russoBaltContainerGoldPrice = 50;
-    const russoBaltContainerTankDropChance = 0.01914;
-    const russoBaltContainerTankNames = ["Руссо-Балт тип C"];
-    const russoBaltContainerResourceRewardTypes = ["blueprints", "silver"];
+    const russoBaltContainerTankDrops = [
+      { name: "Руссо-Балт тип C", chance: 0.01914 },
+      { name: "Проект Менделеева", chance: 0.01915 }
+    ];
+    const russoBaltContainerResourceRewardTypes = ["gold", "blueprints", "silver"];
     const russoBaltContainerDuplicateCompensation = { type: "silver", amount: 1000 };
     const duplicateTankGoldReward = 5000;
     const premiumTankGoldPricesByLevel = [0, 25, 50, 100, 200, 300, 500, 1500, 2500, 4500, 5000];
@@ -45,6 +74,14 @@
     const adGoldReward = 100;
     const repairKitSilverPrice = 200;
     const extinguisherSilverPrice = 500;
+    const rocketBoosterDuration = 10;
+    const rocketBoosterCooldown = 30;
+    const rocketBoosterSpeedMultiplier = 1.5;
+    const allTerrainWaterSpeedMultiplier = 0.8;
+    const siegeSpeedMultiplier = 0.35;
+    const siegeTurnMultiplier = 0.6;
+    const siegeSpreadMultiplier = 0.5;
+    const siegeDeploySeconds = 0.8;
     const victoryDayEvent = {
       title: "ПОРОГ: летний прорыв",
       description: "Сыграй 50 боев с 12 июля по 1 августа и бесплатно получи танк ПОРОГ.",
@@ -59,25 +96,26 @@
       modeIds: ["company", "platoon", "duel", "commander", "war", "survival"]
     };
     const oiExperimentalEvent = {
-      id: "oi_experimental_2026",
-      title: "Эксперимент 120 тонн",
-      subtitle: "Соберите секретный японский сверхтяжёлый прототип",
+      id: "winter_budapest_2026",
+      title: "Зимняя осада Будапешта",
+      subtitle: "Пройди три этапа кампании и получи Т-22 ср.",
       year: 2026,
-      month: 7,
-      fromDay: 1,
-      toDay: 7,
-      rewardTankName: "O-I Experimental",
-      stateKey: "oi_experimental_event_2026_state",
+      startYear: 2026,
+      startMonth: 11,
+      startDay: 15,
+      endYear: 2027,
+      endMonth: 0,
+      endDay: 5,
+      rewardTankName: "Т-22 ср.",
+      stateKey: "winter_budapest_event_2026_state",
       stageRewardBlueprints: 100,
-      stageRewardSilver: 50000,
-      finalRewardGold: 500,
+      stageRewardSilver: 25000,
+      finalRewardGold: 0,
       modeIds: ["company", "platoon", "duel", "commander", "war", "survival"],
       stages: [
-        { id: "project", title: "Проект", description: "Провести 7 боёв", stat: "battles", target: 7 },
-        { id: "armor", title: "Броневые листы", description: "Заблокировать 4 000 урона", stat: "blockedDamage", target: 4000 },
-        { id: "engine", title: "Силовая установка", description: "Победить в 8 боях", stat: "wins", target: 8 },
-        { id: "gun", title: "Главное орудие", description: "Нанести 15 000 урона", stat: "damage", target: 15000 },
-        { id: "trials", title: "Испытательный полигон", description: "Уничтожить 15 противников", stat: "kills", target: 15 }
+        { id: "approach", title: "15–20 декабря · Подступы к Дунаю", description: "Провести 20 боёв", stat: "battles", target: 20, rewardText: "+25 000 серебра" },
+        { id: "island", title: "21–27 декабря · Остров Маргит", description: "Нанести 80 000 урона", stat: "damage", target: 80000, rewardTankName: "Т-34-85 НГ" },
+        { id: "bridge", title: "28 декабря–5 января · Мост Маргит", description: "Победить в 25 боях", stat: "wins", target: 25, rewardTankName: "КВ-2 НГ" }
       ]
     };
     const developerModeKey = "ujfgav8b6rvcb75av5tva7sr4av4456w*/va5*4w-bva4/-4gb-w89`7`9y7fhg9a";
@@ -96,7 +134,9 @@
       showTeamMarkers: true,
       showReloadIndicator: true,
       showBattleResultPanel: true,
+      showBattleStatsPanel: false,
       fullscreen: false,
+      language: "auto",
       keyForward: "w",
       keyBackward: "s",
       keyLeft: "a",
@@ -110,49 +150,49 @@
         id: "company",
         title: "\u0420\u043e\u0442\u043d\u044b\u0439 \u0431\u043e\u0439",
         size: 7,
-        image: "./img/asseti/loading0.png",
+        image: "./img/asseti/loading-winter.png",
         description: "\u0411\u043e\u043b\u044c\u0448\u043e\u0435 \u0441\u0440\u0430\u0436\u0435\u043d\u0438\u0435 7 \u043d\u0430 7: \u043c\u043d\u043e\u0433\u043e \u0446\u0435\u043b\u0435\u0439, \u0434\u043e\u043b\u0433\u0438\u0439 \u043e\u0431\u043c\u0435\u043d \u043e\u0433\u043d\u0435\u043c \u0438 \u0440\u0435\u0448\u0430\u044e\u0449\u0430\u044f \u0440\u043e\u043b\u044c \u043a\u043e\u043c\u0430\u043d\u0434\u044b."
       },
       {
         id: "platoon",
         title: "\u0412\u0437\u0432\u043e\u0434\u043d\u044b\u0439 \u0431\u043e\u0439",
         size: 5,
-        image: "./img/asseti/loading1.png",
+        image: "./img/asseti/loading-winter.png",
         description: "\u0421\u0440\u0435\u0434\u043d\u0438\u0439 \u0444\u043e\u0440\u043c\u0430\u0442 5 \u043d\u0430 5: \u0431\u044b\u0441\u0442\u0440\u0435\u0435 \u0440\u043e\u0442\u043d\u043e\u0433\u043e, \u043d\u043e \u0441 \u043c\u0435\u0441\u0442\u043e\u043c \u0434\u043b\u044f \u043c\u0430\u043d\u0435\u0432\u0440\u0430."
       },
       {
         id: "duel",
         title: "\u0414\u0443\u044d\u043b\u044c",
         size: 1,
-        image: "./img/asseti/loading2.png",
+        image: "./img/asseti/loading-winter.png",
         description: "\u0427\u0438\u0441\u0442\u0430\u044f \u0441\u0445\u0432\u0430\u0442\u043a\u0430 1 \u043d\u0430 1: \u0442\u043e\u043b\u044c\u043a\u043e \u0442\u044b, \u0432\u0440\u0430\u0433 \u0438 \u043e\u0448\u0438\u0431\u043a\u0438, \u0437\u0430 \u043a\u043e\u0442\u043e\u0440\u044b\u0435 \u0441\u0440\u0430\u0437\u0443 \u043f\u043b\u0430\u0442\u044f\u0442."
       },
       {
         id: "commander",
         title: "\u041e\u0445\u043e\u0442\u0430 \u043d\u0430 \u043a\u043e\u043c\u0430\u043d\u0434\u0438\u0440\u0430",
         size: 7,
-        image: "./img/asseti/loading3.png",
+        image: "./img/asseti/loading-winter.png",
         description: "\u041e\u0441\u043e\u0431\u044b\u0439 \u0431\u043e\u0439 7 \u043d\u0430 7: \u043d\u0430\u0439\u0434\u0438\u0442\u0435 \u0438 \u0443\u043d\u0438\u0447\u0442\u043e\u0436\u044c\u0442\u0435 \u0432\u0440\u0430\u0436\u0435\u0441\u043a\u043e\u0433\u043e \u043a\u043e\u043c\u0430\u043d\u0434\u0438\u0440\u0430. \u0422\u0432\u043e\u0439 \u0442\u0430\u043d\u043a \u0442\u043e\u0436\u0435 \u043a\u043e\u043c\u0430\u043d\u0434\u0438\u0440, \u0435\u0433\u043e \u043f\u043e\u0442\u0435\u0440\u044f \u043e\u0437\u043d\u0430\u0447\u0430\u0435\u0442 \u043f\u043e\u0440\u0430\u0436\u0435\u043d\u0438\u0435."
       },
       {
         id: "war",
         title: "\u0412\u043e\u0439\u043d\u0430",
         size: 15,
-        image: "./img/asseti/loading0.png",
+        image: "./img/asseti/loading-winter.png",
         description: "\u041c\u0430\u0441\u0448\u0442\u0430\u0431\u043d\u044b\u0439 \u0431\u043e\u0439 15 \u043d\u0430 15: \u0437\u0430\u0445\u0432\u0430\u0442\u0438\u0442\u0435 4 \u0442\u043e\u0447\u043a\u0438, \u0437\u0430\u0442\u0435\u043c \u0431\u0430\u0437\u0443 \u0432\u0440\u0430\u0433\u0430. \u0422\u0430\u043d\u043a\u0438 \u0432\u043e\u0437\u0440\u043e\u0436\u0434\u0430\u044e\u0442\u0441\u044f \u0434\u043e \u043f\u043e\u0431\u0435\u0434\u044b."
       },
       {
         id: "survival",
         title: "\u0412\u044b\u0436\u0438\u0432\u0430\u043d\u0438\u0435",
         size: 15,
-        image: "./img/asseti/loading1.png",
+        image: "./img/asseti/loading-winter.png",
         description: "\u0411\u043e\u0439 \u043a\u0430\u0436\u0434\u044b\u0439 \u0441\u0430\u043c \u0437\u0430 \u0441\u0435\u0431\u044f: 15 \u0443\u0447\u0430\u0441\u0442\u043d\u0438\u043a\u043e\u0432, \u043f\u043e\u0431\u0435\u0436\u0434\u0430\u0435\u0442 \u043f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0439. \u041a\u0430\u0436\u0434\u0443\u044e \u043c\u0438\u043d\u0443\u0442\u0443 \u0445\u0430\u0440\u0430\u043a\u0442\u0435\u0440\u0438\u0441\u0442\u0438\u043a\u0438 \u0432\u0441\u0435\u0445 \u0442\u0430\u043d\u043a\u043e\u0432 \u0440\u0430\u0441\u0442\u0443\u0442 \u043d\u0430 5%."
       },
       {
         id: "training",
         title: "\u0422\u0440\u0435\u043d\u0438\u0440\u043e\u0432\u043a\u0430",
         size: 1,
-        image: "./img/asseti/loading2.png",
+        image: "./img/asseti/loading-winter.png",
         description: "\u041e\u0434\u0438\u043d\u043e\u0447\u043d\u044b\u0439 \u0432\u044b\u0435\u0437\u0434 \u0431\u0435\u0437 \u0432\u0440\u0430\u0433\u043e\u0432: \u0441\u0430\u043c \u0432\u044b\u0431\u0435\u0440\u0438 \u043b\u044e\u0431\u0443\u044e \u043a\u0430\u0440\u0442\u0443 \u0438 \u0432\u044b\u0439\u0434\u0438 \u043a\u043d\u043e\u043f\u043a\u043e\u0439 \u00ab\u041d\u0430\u0437\u0430\u0434\u00bb."
       }
     ];
@@ -213,6 +253,7 @@
       { file: "events.png", label: "\u0421\u043e\u0431\u044b\u0442\u0438\u044f", screen: "events" }
     ];
     let selectedTank = null;
+    const selectedTankStorageKey = "tanksWarsSelectedTankId";
     let loadedTanks = [];
     let tankFiltersOpen = false;
     const tankBarFilters = {
@@ -225,6 +266,25 @@
     let developerTankId = 1;
     let selectedBattleMode = battleModes[0];
     let selectedTrainingMapPresetId = null;
+
+    function saveSelectedTank(tank) {
+      if (!tank || tank.id === undefined || tank.id === null) return;
+      try {
+        localStorage.setItem(selectedTankStorageKey, String(tank.id));
+      } catch (error) {
+        console.warn("Не удалось сохранить выбранный танк.", error);
+      }
+    }
+
+    function getSavedSelectedTank(tanks) {
+      try {
+        const storedId = localStorage.getItem(selectedTankStorageKey);
+        return tanks.find((tank) => String(tank.id) === storedId) || null;
+      } catch (error) {
+        console.warn("Не удалось загрузить сохранённый танк.", error);
+        return null;
+      }
+    }
     let selectedTechTreeNation = "СССР";
     let gameSettings = { ...defaultGameSettings };
     let mobileControlsMode = "auto";
@@ -251,6 +311,7 @@
       camera: { x: 0, y: 0, scale: 1, offsetX: 0, offsetY: 0 },
       mouse: { x: 0, y: 0 },
       cursor: { x: 0, y: 0 },
+      pointerType: "mouse",
       selectedShellIndex: 0,
       selectedShell: null,
       teamListVisible: true,

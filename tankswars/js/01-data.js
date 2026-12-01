@@ -82,6 +82,7 @@
     }
 
     function loadPlayerProfile() {
+      removeStoredValue("battleReplays");
       const storedProfile = parseStoredJson("playerProfile", {});
       const id = /^\d{16}$/.test(String(storedProfile.id || "")) ? String(storedProfile.id) : createPlayerId();
       const username = String(storedProfile.username || defaultPlayerProfile.username).trim().slice(0, 24) || defaultPlayerProfile.username;
@@ -193,7 +194,10 @@
     }
 
     const tankUniqueFeatureTitles = {
-      "10": "Плавающий"
+      "10": "Плавающий",
+      "11": "Ракетные ускорители",
+      "12": "Повышенная проходимость",
+      "13": "Осадный режим"
     };
 
     function parseTankUniqueFeatures(value) {
@@ -250,7 +254,9 @@
           showTeamMarkers: parsedSettings.showTeamMarkers !== false,
           showReloadIndicator: parsedSettings.showReloadIndicator !== false,
           showBattleResultPanel: parsedSettings.showBattleResultPanel !== false,
-          fullscreen: parsedSettings.fullscreen === true
+          showBattleStatsPanel: parsedSettings.showBattleStatsPanel === true,
+          fullscreen: parsedSettings.fullscreen === true,
+          language: supportedGameLanguages.includes(parsedSettings.language) ? parsedSettings.language : "auto"
         };
       } catch (error) {
         console.warn("Could not load game settings.", error);
@@ -258,6 +264,7 @@
       }
 
       normalizeGameSettings();
+      applyGameLanguage();
       Object.keys(defaultGameSettings)
         .filter((key) => key.startsWith("key"))
         .forEach((key) => {
@@ -360,15 +367,23 @@
     function createDefaultTankAmmo(tank) {
       const shellCount = Math.max(1, Array.isArray(tank?.shells) ? tank.shells.length : 1);
       const capacity = getTankAmmoCapacity(tank);
-      const baseCount = Math.floor(capacity / shellCount);
-      let remainder = capacity % shellCount;
+      const weights = Array.from({ length: shellCount }, (_, index) => [5, 2, 1][index] || 1);
+      const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+      const exact = weights.map((weight) => capacity * weight / totalWeight);
+      const ammo = exact.map((value) => Math.floor(value));
+      let remainder = capacity - ammo.reduce((sum, count) => sum + count, 0);
 
-      return Array.from({ length: shellCount }, () => {
-        const value = baseCount + (remainder > 0 ? 1 : 0);
+      exact
+        .map((value, index) => ({ index, fraction: value - Math.floor(value) }))
+        .sort((first, second) => second.fraction - first.fraction)
+        .forEach(({ index }) => {
+          if (remainder > 0) {
+            ammo[index] += 1;
+            remainder -= 1;
+          }
+        });
 
-        remainder = Math.max(0, remainder - 1);
-        return value;
-      });
+      return ammo;
     }
 
     function normalizeTankAmmo(tank, value, fallback = null) {
@@ -414,8 +429,7 @@
 
     function createDefaultCrew() {
       return Object.fromEntries(crewRoles.map((role) => [role.id, {
-        experience: 0,
-        elite: false
+        experience: 0
       }]));
     }
 
@@ -427,8 +441,7 @@
         const member = source[role.id] || {};
 
         crew[role.id] = {
-          experience: Math.min(crewExperienceToTrain, normalizeNumber(member.experience || 0)),
-          elite: member.elite === true
+          experience: Math.min(crewExperienceToTrain, normalizeNumber(member.experience || 0))
         };
       });
 
@@ -465,7 +478,7 @@
       const training = Math.min(1, normalizeNumber(member?.experience || 0) / crewExperienceToTrain);
       const baseMultiplier = 0.9 + training * 0.1;
 
-      return member?.elite ? baseMultiplier * 1.05 : baseMultiplier;
+      return baseMultiplier;
     }
 
     function normalizeTankState(value, fallback = 0) {
@@ -624,12 +637,14 @@
           const futureTank = techTreeFlag !== "" && techTreeFlagValue === 0;
           const developerOnly = techTreeFlagValue === 3;
           const collectible = techTreeFlagValue === 4;
+          const className = (cells[14] || "").trim().toUpperCase();
           const researchReferences = [cells[9], cells[10], cells[11]].filter(Boolean);
           const hasTankSizeColumn = cells.length > 32;
 
           return {
             id: index + 1,
             name,
+            englishName: (cells[34] || "").trim(),
             level,
             nation: cells[8] || "",
             detailFlag: (cells[33] || "").trim(),
@@ -643,6 +658,7 @@
             containerEligible: techTreeFlagValue === 2,
             premium: techTreeFlagValue === 2,
             health: normalizeNumber(cells[15] || 0),
+            mass: normalizePositiveFloat(cells[35] || 0),
             reloadTime: normalizePositiveFloat(cells[16] || 0),
             hullTurnDelay: normalizePositiveFloat(cells[17] || 0),
             movementDelay: normalizePositiveFloat(cells[18] || 0),
@@ -665,7 +681,8 @@
             futureResearchReferences: futureTank ? researchReferences : [],
             researchExperiencePrice: normalizeNumber(cells[12] || 0),
             researchSilverPrice: normalizeNumber(cells[13] || 0),
-            className: (cells[14] || "").trim().toUpperCase(),
+            className,
+            turretTraverseDegrees: ["ПТ", "САУ"].includes(className) ? normalizePositiveFloat(cells[36] || 0) : 0,
             uniqueFeatures: parseTankUniqueFeatures(cells[29] || "")
           };
         })
@@ -680,6 +697,7 @@
           tank.researchParents = links.researchParents;
         });
 
+      registerTankEnglishNames(tanks);
       return tanks;
     }
 
