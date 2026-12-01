@@ -7,7 +7,7 @@
     "name": "Европа",
     "width": 1500,
     "height": 920,
-    "file": "Европа.json"
+    "file": null
   },
   "countries": [
     {
@@ -51,9 +51,7 @@
         221,
         222,
         223,
-        241,
         242,
-        243,
         252,
         253,
         254,
@@ -97,7 +95,6 @@
         895,
         896,
         897,
-        899,
         903,
         934,
         935,
@@ -525,7 +522,8 @@
         11263,
         11264,
         11267,
-        11268
+        11268,
+        11273
       ]
     },
     {
@@ -571,7 +569,8 @@
         3428,
         3835,
         3836,
-        7130
+        7130,
+        11275
       ]
     },
     {
@@ -648,6 +647,8 @@
         83,
         85,
         87,
+        241,
+        243,
         380,
         381,
         382,
@@ -659,6 +660,7 @@
         504,
         556,
         557,
+        899,
         950,
         951,
         952,
@@ -756,7 +758,11 @@
         3940,
         7981,
         7982,
-        7983
+        7983,
+        11269,
+        11270,
+        11271,
+        11272
       ]
     },
     {
@@ -812,7 +818,8 @@
         3166,
         3167,
         3173,
-        3179
+        3179,
+        11274
       ]
     },
     {
@@ -1388,6 +1395,8 @@
       "regionIds": [
         313,
         316,
+        1596,
+        1598,
         1665,
         1670,
         1671,
@@ -1405,6 +1414,7 @@
         2300,
         2302,
         2306,
+        2721,
         2725,
         2728,
         2731,
@@ -1637,17 +1647,14 @@
       "id": 32,
       "name": "Кипр",
       "ideology": "monarchist",
-      "capitalRegionId": 1598,
+      "capitalRegionId": null,
       "color": "#c86532",
       "flag": "../flags/01-современные-страны/Великобритания.png",
       "flagId": "iso:GB",
       "subjectOf": 19,
       "subjectType": "colony",
       "subjectAutonomy": 0,
-      "regionIds": [
-        1596,
-        1598
-      ]
+      "regionIds": []
     },
     {
       "id": 33,
@@ -1894,13 +1901,6 @@
       "regionId": 16,
       "countryId": 30,
       "name": "Ладакх",
-      "level": "region",
-      "parentRegionId": null
-    },
-    {
-      "regionId": 19,
-      "countryId": 4,
-      "name": "Южный округ",
       "level": "region",
       "parentRegionId": null
     },
@@ -2353,23 +2353,9 @@
       "parentRegionId": null
     },
     {
-      "regionId": 241,
-      "countryId": 1,
-      "name": "Ардахан",
-      "level": "region",
-      "parentRegionId": null
-    },
-    {
       "regionId": 242,
       "countryId": 1,
       "name": "Шида-Картли",
-      "level": "region",
-      "parentRegionId": null
-    },
-    {
-      "regionId": 243,
-      "countryId": 1,
-      "name": "Артвин",
       "level": "region",
       "parentRegionId": null
     },
@@ -3501,13 +3487,6 @@
       "parentRegionId": null
     },
     {
-      "regionId": 899,
-      "countryId": 1,
-      "name": "Карс",
-      "level": "region",
-      "parentRegionId": null
-    },
-    {
       "regionId": 902,
       "countryId": 9,
       "name": "Ардебиль",
@@ -4260,20 +4239,6 @@
       "regionId": 1595,
       "countryId": 30,
       "name": "Химачал-Прадеш",
-      "level": "region",
-      "parentRegionId": null
-    },
-    {
-      "regionId": 1596,
-      "countryId": 32,
-      "name": "Регион",
-      "level": "region",
-      "parentRegionId": null
-    },
-    {
-      "regionId": 1598,
-      "countryId": 32,
-      "name": "Ларнака",
       "level": "region",
       "parentRegionId": null
     },

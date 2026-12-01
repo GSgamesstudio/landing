@@ -1678,14 +1678,15 @@
       "subjectAutonomy": 0,
       "regionIds": [
         85,
-        3055,
+        87,
         950,
         952,
         954,
         958,
+        1367,
         1379,
-        87,
-        1367
+        3055,
+        11272
       ]
     },
     {
@@ -2091,7 +2092,9 @@
       "subjectType": "puppet",
       "subjectAutonomy": 0,
       "regionIds": [
-        19
+        19,
+        11269,
+        11271
       ]
     },
     {
@@ -2327,7 +2330,7 @@
   ],
   "occupations": [
     {
-      "regionId": 20,
+      "regionId": 11272,
       "controllerCountryId": 65
     }
   ],
