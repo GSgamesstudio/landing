@@ -342,6 +342,7 @@
       keySettings.forEach((setting) => screen.append(createKeySettingItem(setting)));
       actions.className = "settingsActions";
       actions.append(
+        createSettingsActionButton("Загрузить с основного сайта", "", importFromMainSite),
         createSettingsActionButton("\u042d\u043a\u0441\u043f\u043e\u0440\u0442", "", exportAccountSave),
         createSettingsActionButton("\u0418\u043c\u043f\u043e\u0440\u0442", "", importAccountSave),
         createSettingsActionButton("\u0421\u0431\u0440\u043e\u0441\u0438\u0442\u044c", "danger", () => {
@@ -975,6 +976,74 @@
       }, { once: true });
       document.body.append(input);
       input.click();
+    }
+
+    function importFromMainSite() {
+      const mainOrigin = "https://gamestudio.su";
+      const channel = "games-studio-save-transfer-v1";
+      const nonce = typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now().toString(16)}${Math.random().toString(16).slice(2)}${Math.random().toString(16).slice(2)}`;
+      const url = new URL("/save-transfer.html", mainOrigin);
+      url.searchParams.set("game", "tankswars");
+      url.searchParams.set("nonce", nonce);
+      let transferWindow = null;
+      let finished = false;
+      let timeout = 0;
+
+      const finish = (message, ok = false) => {
+        if (finished) return;
+        finished = true;
+        window.removeEventListener("message", onMessage);
+        window.clearTimeout(timeout);
+        showGameNotification(message, ok ? "success" : "warning");
+        if (ok) window.setTimeout(() => window.location.reload(), 350);
+      };
+
+      const onMessage = (event) => {
+        const message = event.data;
+        if (event.origin !== mainOrigin || event.source !== transferWindow || !message || message.channel !== channel || message.nonce !== nonce || message.game !== "tankswars") return;
+        if (message.type === "ready") {
+          transferWindow.postMessage({ channel, type: "request", game: "tankswars", nonce }, mainOrigin);
+          return;
+        }
+        if (message.type !== "payload") return;
+        const values = normalizeImportedSaveData({ game: "Tanks Wars", values: message.values });
+        if (!values || Object.keys(values).length === 0) {
+          transferWindow.postMessage({ channel, type: "result", game: "tankswars", nonce, ok: false, message: "На основном сайте не найдено сохранение Tanks Wars." }, mainOrigin);
+          finish("На основном сайте не найдено сохранение Tanks Wars.");
+          return;
+        }
+
+        const localValues = createAccountSaveData().values;
+        const basicKeys = new Set(["playerProfile", "playerStats", "gameSettings"]);
+        const stats = (() => { try { return JSON.parse(localValues.playerStats || "{}"); } catch { return {}; } })();
+        const statsHaveProgress = ["battles", "victories", "defeats", "damage", "kills", "experience", "silver"].some((key) => Number(stats[key]) > 0);
+        const localHasProgress = statsHaveProgress || Object.keys(localValues).some((key) => {
+          if (basicKeys.has(key)) return false;
+          if (["silver", "gold", "blueprints"].includes(key)) return Number(localValues[key]) > 0;
+          return true;
+        });
+        if (localHasProgress && !window.confirm("На этом поддомене уже есть игровой прогресс. Заменить его сохранением с основного сайта?")) {
+          transferWindow.postMessage({ channel, type: "result", game: "tankswars", nonce, ok: false, message: "Вы оставили текущее сохранение без изменений." }, mainOrigin);
+          finish("Перенос отменён. Текущий прогресс сохранён.");
+          return;
+        }
+
+        getStoredAccountKeys().forEach(removeStoredValue);
+        applyImportedSaveData(values);
+        transferWindow.postMessage({ channel, type: "result", game: "tankswars", nonce, ok: true }, mainOrigin);
+        finish("Сохранение Tanks Wars перенесено. Перезапускаем игру…", true);
+      };
+
+      window.addEventListener("message", onMessage);
+      transferWindow = window.open(url.toString(), "games-studio-save-transfer", "popup,width=560,height=420");
+      if (!transferWindow) {
+        window.removeEventListener("message", onMessage);
+        showGameNotification("Браузер заблокировал окно переноса. Разрешите всплывающие окна и нажмите кнопку ещё раз.", "warning");
+        return;
+      }
+      timeout = window.setTimeout(() => finish("Не удалось соединиться с основным сайтом. Проверьте соединение и попробуйте ещё раз."), 60000);
     }
 
     function resetAccount(skipConfirmation = false) {

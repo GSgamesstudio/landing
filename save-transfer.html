@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Перенос сохранения · Games Studio</title>
+    <style>
+      :root { color-scheme: dark; font-family: Georgia, "Times New Roman", serif; background: #101518; color: #eee8db; }
+      * { box-sizing: border-box; }
+      body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding: 24px; background: radial-gradient(ellipse at 50% 35%, #293337, #101518 68%); }
+      main { width: min(520px, 100%); padding: 42px 32px; border: 1px solid rgba(211,176,107,.65); background: rgba(11,16,19,.78); text-align: center; box-shadow: 0 18px 70px #0008; }
+      p { color: #c1b9a7; line-height: 1.6; }
+      h1 { margin: 0; color: #d3b06b; font-size: clamp(26px, 6vw, 36px); font-weight: 500; }
+      #status { min-height: 52px; }
+      .mark { margin-bottom: 16px; color: #d3b06b; font-size: 30px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="mark" aria-hidden="true">✦</div>
+      <h1>Перенос сохранения</h1>
+      <p id="status">Соединяемся с игрой…</p>
+    </main>
+    <script>
+      (() => {
+        "use strict";
+        const channel = "games-studio-save-transfer-v1";
+        const params = new URLSearchParams(location.search);
+        const game = params.get("game");
+        const nonce = params.get("nonce");
+        const status = document.getElementById("status");
+        const targetOrigins = {
+          tankswars: "https://tankswars.gamestudio.su",
+          ashesofnations: "https://ashesofnations.gamestudio.su",
+        };
+        const targetOrigin = targetOrigins[game];
+
+        function parseCookieValue(name) {
+          const item = document.cookie.split("; ").find((entry) => {
+            const index = entry.indexOf("=");
+            try { return decodeURIComponent(entry.slice(0, index)) === name; } catch { return false; }
+          });
+          if (!item) return null;
+          const index = item.indexOf("=");
+          try { return decodeURIComponent(item.slice(index + 1)); } catch { return item.slice(index + 1); }
+        }
+
+        function readValues(keys, filter) {
+          const allKeys = new Set(keys);
+          try {
+            for (let index = 0; index < localStorage.length; index += 1) {
+              const key = localStorage.key(index);
+              if (key && filter(key)) allKeys.add(key);
+            }
+          } catch { /* Continue with cookie-backed values. */ }
+          document.cookie.split("; ").forEach((item) => {
+            const index = item.indexOf("=");
+            try {
+              const key = decodeURIComponent(item.slice(0, index));
+              if (filter(key)) allKeys.add(key);
+            } catch { /* Ignore malformed cookie names. */ }
+          });
+          const values = {};
+          allKeys.forEach((key) => {
+            let value = null;
+            try { value = localStorage.getItem(key); } catch { /* Try cookies below. */ }
+            if (value === null) value = parseCookieValue(key);
+            if (value !== null && value !== "") values[key] = value;
+          });
+          return values;
+        }
+
+        function collectValues() {
+          if (game === "tankswars") {
+            const fixed = [
+              "playerProfile", "playerStats", "gameSettings", "blueprints", "silver", "gold",
+              "june_fourth_2026_gold_claimed", "porog_summer_2026_battles", "porog_summer_2026_claimed",
+              "dailyRewardState", "dailyTasksState", "battlePassState", "contractsState",
+            ];
+            return readValues(fixed, (key) => /^tank_\d+_(exp|state|crew|ammo)$/.test(key) || /^daily_first_x2_exp_/.test(key));
+          }
+          if (game === "ashesofnations") {
+            return readValues([
+              "ashes-of-nations.autosave.v1",
+              "ashes-of-nations.save-slots.v1",
+              "ashes-of-nations.settings.v1",
+            ], () => false);
+          }
+          return {};
+        }
+
+        if (!targetOrigin || !/^[-a-f0-9]{20,}$/i.test(nonce || "") || !window.opener) {
+          status.textContent = "Не удалось установить соединение. Вернитесь в игру и повторите перенос.";
+          return;
+        }
+
+        window.addEventListener("message", (event) => {
+          const message = event.data;
+          if (event.origin !== targetOrigin || event.source !== window.opener || !message || message.channel !== channel || message.nonce !== nonce || message.game !== game) return;
+          if (message.type === "request") {
+            status.textContent = "Передаём сохранение в игру…";
+            const values = collectValues();
+            window.opener.postMessage({ channel, type: "payload", game, nonce, values }, targetOrigin);
+          } else if (message.type === "result") {
+            status.textContent = message.ok
+              ? "Готово. Сохранение перенесено в игру; это окно можно закрыть."
+              : (message.message || "Перенос не выполнен.");
+            if (message.ok) window.setTimeout(() => window.close(), 1000);
+          }
+        });
+
+        window.opener.postMessage({ channel, type: "ready", game, nonce }, targetOrigin);
+      })();
+    </script>
+  </body>
+</html>

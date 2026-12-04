@@ -2394,6 +2394,82 @@
     console.error(error);
   }
 
+  function importSavesFromMainSite() {
+    const mainOrigin = "https://gamestudio.su";
+    const channel = "games-studio-save-transfer-v1";
+    const nonce = typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now().toString(16)}${Math.random().toString(16).slice(2)}${Math.random().toString(16).slice(2)}`;
+    const url = new URL("/save-transfer.html", mainOrigin);
+    url.searchParams.set("game", "ashesofnations");
+    url.searchParams.set("nonce", nonce);
+    let transferWindow = null;
+    let finished = false;
+    let timeout = 0;
+
+    const finish = (message, ok = false) => {
+      if (finished) return;
+      finished = true;
+      window.removeEventListener("message", onMessage);
+      window.clearTimeout(timeout);
+      saveModalHint.textContent = message;
+      if (ok) window.setTimeout(() => window.location.reload(), 350);
+    };
+
+    const onMessage = (event) => {
+      const message = event.data;
+      if (event.origin !== mainOrigin || event.source !== transferWindow || !message || message.channel !== channel || message.nonce !== nonce || message.game !== "ashesofnations") return;
+      if (message.type === "ready") {
+        transferWindow.postMessage({ channel, type: "request", game: "ashesofnations", nonce }, mainOrigin);
+        return;
+      }
+      if (message.type !== "payload") return;
+
+      const values = message.values && typeof message.values === "object" ? message.values : {};
+      let autosave = null;
+      let slots = [];
+      let settings = null;
+      try { autosave = JSON.parse(values[SAVE_STORAGE_KEY] || "null"); } catch { /* Invalid autosaves are ignored. */ }
+      try { slots = JSON.parse(values[SAVE_SLOTS_STORAGE_KEY] || "[]"); } catch { /* Invalid slots are ignored. */ }
+      try { settings = JSON.parse(values[SETTINGS_STORAGE_KEY] || "null"); } catch { /* Invalid settings are ignored. */ }
+      const hasAutosave = Boolean(autosave?.strategyState && autosave?.scenario && autosave?.mapPath);
+      const hasSlots = Array.isArray(slots) && slots.some((slot) => slot?.strategyState && slot?.scenario && slot?.mapPath);
+      if (!hasAutosave && !hasSlots && !settings) {
+        transferWindow.postMessage({ channel, type: "result", game: "ashesofnations", nonce, ok: false, message: "На основном сайте не найдены сохранения Ashes of Nations." }, mainOrigin);
+        finish("На основном сайте не найдены сохранения Ashes of Nations.");
+        return;
+      }
+
+      const localHasSaves = Boolean(savedGame()?.strategyState || savedSlots().length);
+      if (localHasSaves && !window.confirm("На этом поддомене уже есть сохранения. Заменить их данными с основного сайта?")) {
+        transferWindow.postMessage({ channel, type: "result", game: "ashesofnations", nonce, ok: false, message: "Вы оставили сохранения поддомена без изменений." }, mainOrigin);
+        finish("Перенос отменён. Сохранения на поддомене не изменены.");
+        return;
+      }
+
+      if (hasAutosave || hasSlots) {
+        window.localStorage.removeItem(SAVE_STORAGE_KEY);
+        window.localStorage.removeItem(SAVE_SLOTS_STORAGE_KEY);
+        if (hasAutosave) window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(autosave));
+        if (hasSlots) window.localStorage.setItem(SAVE_SLOTS_STORAGE_KEY, JSON.stringify(slots));
+      }
+      if (settings && !window.localStorage.getItem(SETTINGS_STORAGE_KEY)) {
+        window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+      }
+      transferWindow.postMessage({ channel, type: "result", game: "ashesofnations", nonce, ok: true }, mainOrigin);
+      finish("Сохранения перенесены. Перезапускаем игру…", true);
+    };
+
+    window.addEventListener("message", onMessage);
+    transferWindow = window.open(url.toString(), "games-studio-save-transfer", "popup,width=560,height=420");
+    if (!transferWindow) {
+      window.removeEventListener("message", onMessage);
+      saveModalHint.textContent = "Браузер заблокировал окно переноса. Разрешите всплывающие окна и попробуйте ещё раз.";
+      return;
+    }
+    timeout = window.setTimeout(() => finish("Не удалось соединиться с основным сайтом. Проверьте соединение и попробуйте ещё раз."), 60000);
+  }
+
   async function startGame() {
     if (!selectedMap || !selectedScenario || !selectedCountry) return;
     void lockLandscapeOrientation();
@@ -2844,6 +2920,7 @@
     continueGame();
   });
   savesButton?.addEventListener("click", () => openSaveDialog("load"));
+  importMainSiteSavesButton?.addEventListener("click", importSavesFromMainSite);
   saveSlotButton?.addEventListener("click", () => openSaveDialog("save"));
   saveModalClose?.addEventListener("click", closeSaveDialog);
   saveSlotConfirm?.addEventListener("click", () => {

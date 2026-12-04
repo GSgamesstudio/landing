@@ -60,7 +60,7 @@ input, textarea, select {
   padding: clamp(30px, 7vw, 100px);
   background:
     linear-gradient(90deg, rgba(7, 10, 12, .97) 0%, rgba(7, 10, 12, .82) 38%, rgba(7, 10, 12, .25) 100%),
-    url("assets/menu-background.jpg?v=20261204-160641") center/cover,
+    url("assets/menu-background.jpg?v=20261204-162257") center/cover,
     radial-gradient(circle at 75% 35%, #5f5340, #12181c 55%, #090c0e);
 }
 
@@ -182,6 +182,7 @@ h1 {
 .save-slot-editor { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; padding: 12px; border: 1px solid rgba(200,167,99,.28); border-radius: 12px; background: linear-gradient(135deg, rgba(200,167,99,.13), rgba(54,105,132,.12)); }
 .save-slot-editor .primary-button { min-height: 42px; white-space: nowrap; }
 .save-slots-list { display: grid; gap: 9px; min-height: 180px; max-height: min(470px, 52vh); overflow-y: auto; padding-right: 5px; }
+.save-transfer-button { margin: 0 0 12px; justify-self: start; }
 .save-slot-card { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 13px; padding: 11px 12px; border: 1px solid rgba(150,184,202,.25); border-radius: 11px; background: linear-gradient(105deg, rgba(30,55,70,.78), rgba(16,24,33,.88)); box-shadow: inset 0 1px rgba(255,255,255,.05), 0 8px 16px rgba(0,0,0,.18); transition: border-color .16s ease, transform .16s ease; }
 .save-slot-card:hover { border-color: rgba(200,167,99,.65); transform: translateY(-1px); }
 .save-slot-card.autosave { border-color: rgba(103,207,185,.42); background: linear-gradient(105deg, rgba(24,77,74,.72), rgba(15,30,37,.9)); }
@@ -1209,7 +1210,7 @@ footer {
   overflow: auto;
   background: radial-gradient(circle at 50% -20%, #7a5d36 0, #27201b 33%, #101417 76%);
 }
-.peace-screen { background: linear-gradient(180deg, rgba(4,8,13,.18), rgba(4,8,13,.74)), url("assets/versailles-conference-background.png?v=20261204-160641") center/cover fixed; }
+.peace-screen { background: linear-gradient(180deg, rgba(4,8,13,.18), rgba(4,8,13,.74)), url("assets/versailles-conference-background.png?v=20261204-162257") center/cover fixed; }
 .peace-screen::before { content: ""; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 30%, transparent 20%, rgba(3,7,11,.22) 68%, rgba(2,5,8,.68)); z-index: 0; }
 .peace-screen > * { position: relative; z-index: 1; }
 .peace-screen .peace-3d-canvas,
@@ -1568,7 +1569,7 @@ footer {
   background:
     linear-gradient(90deg, rgba(5, 11, 15, .55), rgba(5, 11, 15, .36) 50%, rgba(5, 11, 15, .58)),
     linear-gradient(0deg, rgba(5, 9, 12, .68), rgba(5, 9, 12, .08) 45%, rgba(5, 9, 12, .42)),
-    url("assets/loading-atlas.png?v=20261204-160641") center / cover,
+    url("assets/loading-atlas.png?v=20261204-162257") center / cover,
     #101a1e;
   animation: loading-screen-in .35s ease-out both;
 }
@@ -1840,7 +1841,7 @@ footer {
   height: 180px;
   background:
     linear-gradient(rgba(13, 20, 24, .15), rgba(13, 20, 24, .72)),
-    url("assets/europe-preview.jpg?v=20261204-160641") center/cover,
+    url("assets/europe-preview.jpg?v=20261204-162257") center/cover,
     radial-gradient(circle at 45% 45%, #8a896c, #465b5e 48%, #1c3038 70%);
 }
 
