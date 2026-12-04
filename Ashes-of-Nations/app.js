@@ -1,9 +1,9 @@
 (function () {
   'use strict';
-  const CACHE_VERSION = '20261119-120004';
+  const CACHE_VERSION = '20261204-120000';
   const modules = ['js/app-01.js', 'js/app-02.js', 'js/app-03.js', 'js/app-04.js', 'js/app-05.js', 'js/app-06-select-ui.js'];
   Promise.all(modules.map(async (path) => {
-    const response = await fetch(path + '?v=' + CACHE_VERSION, { cache: 'no-store' });
+    const response = await fetch(path + '?v=' + CACHE_VERSION, { cache: 'force-cache' });
     if (!response.ok) throw new Error('Не удалось загрузить ' + path);
     return response.text();
   }))

@@ -679,7 +679,7 @@
 
   async function loadScenarioCountryNames(scenario) {
     if (!scenarioCountryNamesCache.has(scenario.path)) {
-      const load = fetch(`${scenario.path}?v=${Date.now()}`, { cache: "no-store" })
+      const load = fetch(`${scenario.path}?v=${CACHE_VERSION}`, { cache: "force-cache" })
         .then(async (response) => {
           if (!response.ok) throw new Error(`Не удалось загрузить ${scenario.path}`);
           const data = await response.json();
@@ -699,11 +699,11 @@
   async function loadCatalogs() {
     if (gameScreen.classList.contains("active")) return;
     try {
-      const stamp = Date.now();
+      const stamp = CACHE_VERSION;
       const [mapsResponse, scenariosResponse, focusesResponse] = await Promise.all([
-        fetch(`maps/manifest.json?v=${stamp}`, { cache: "no-store" }),
-        fetch(`scenarios/manifest.json?v=${stamp}`, { cache: "no-store" }),
-        fetch(`focuses/manifest.json?v=${stamp}`, { cache: "no-store" }),
+        fetch(`maps/manifest.json?v=${stamp}`, { cache: "force-cache" }),
+        fetch(`scenarios/manifest.json?v=${stamp}`, { cache: "force-cache" }),
+        fetch(`focuses/manifest.json?v=${stamp}`, { cache: "force-cache" }),
       ]);
       if (!mapsResponse.ok || !scenariosResponse.ok || !focusesResponse.ok) return;
 
@@ -953,7 +953,7 @@
     selectedCountry = null;
     renderCountries();
     try {
-      const response = await fetch(`${scenario.path}?v=${Date.now()}`, { cache: "no-store" });
+      const response = await fetch(`${scenario.path}?v=${CACHE_VERSION}`, { cache: "force-cache" });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
       applyFrenchFlagOverrides(data);
@@ -2354,10 +2354,10 @@
     gameCountryName.textContent = selectedCountry.name;
     gameScenarioName.textContent = `${selectedScenario.name} · ${selectedScenario.year || ""}`;
     try {
-      const stamp = Date.now();
+      const stamp = CACHE_VERSION;
       const [mapResponse, scenarioResponse] = await Promise.all([
-        fetch(`${selectedMap.path}?v=${stamp}`, { cache: "no-store" }),
-        fetch(`${selectedScenario.path}?v=${stamp}`, { cache: "no-store" }),
+        fetch(`${selectedMap.path}?v=${stamp}`, { cache: "force-cache" }),
+        fetch(`${selectedScenario.path}?v=${stamp}`, { cache: "force-cache" }),
       ]);
       if (!mapResponse.ok || !scenarioResponse.ok) throw new Error("Не удалось загрузить файлы игры");
       const [map, scenario] = await Promise.all([mapResponse.json(), scenarioResponse.json()]);
@@ -2380,7 +2380,7 @@
     selectedMap = maps.find((map) => map.file === "мир.json") || { file: "мир.json", path: "maps/мир.json", name: "Мир" };
     selectedScenario = scenarios.find((scenario) => scenario.file === "Мир 1960.json") || { file: "Мир 1960.json", path: "scenarios/Мир 1960.json", name: "Мир 1960", year: 1960 };
     try {
-      const response = await fetch(`${selectedScenario.path}?v=${Date.now()}`, { cache: "no-store" });
+      const response = await fetch(`${selectedScenario.path}?v=${CACHE_VERSION}`, { cache: "force-cache" });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const scenario = await response.json();
       selectedCountry = scenario.countries.find((country) => country.name === "Швейцария");
@@ -2410,7 +2410,7 @@
     gameLoading.hidden = false;
     setWorldHidden(true);
     try {
-      const mapResponse = await fetch(`${save.mapPath}?v=${Date.now()}`, { cache: "no-store" });
+      const mapResponse = await fetch(`${save.mapPath}?v=${CACHE_VERSION}`, { cache: "force-cache" });
       if (!mapResponse.ok) throw new Error("Не удалось загрузить карту сохранения");
       const map = await mapResponse.json();
       const scenario = save.scenario;

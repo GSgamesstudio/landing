@@ -792,7 +792,7 @@
 
     async function loadTankRows() {
       try {
-        const response = await fetch("./data.csv", { cache: "no-store" });
+        const response = await fetch("./data.csv?v=1.1.1.3", { cache: "force-cache" });
 
         if (!response.ok) {
           throw new Error(`CSV loading failed: ${response.status}`);

@@ -92,7 +92,7 @@
     selectedMap = tutorialMap;
     selectedScenario = tutorialScenario;
     try {
-      const response = await fetch(`${tutorialScenario.path}?v=${Date.now()}`, { cache: "no-store" });
+      const response = await fetch(`${tutorialScenario.path}?v=${CACHE_VERSION}`, { cache: "force-cache" });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const scenario = await response.json();
       selectedCountry = scenario.countries.find((country) => country.name === "Польша") || scenario.countries[0];
@@ -1983,14 +1983,14 @@
   async function preloadHistoricalTerritoryProfiles() {
     if (historicalTerritoryProfilesLoaded) return;
     const profiles = window.HISTORICAL_TERRITORY_PROFILES || [];
-    const loadModernWorld = fetch(`scenarios/Мир 2026.json?v=${Date.now()}`, { cache: "no-store" })
+    const loadModernWorld = fetch(`scenarios/Мир 2026.json?v=${CACHE_VERSION}`, { cache: "force-cache" })
       .then((response) => response.ok ? response.json() : null)
       .then((scenario) => { historicalModernWorldScenario = scenario; })
       .catch((error) => console.warn("Не удалось загрузить эталон современного мира.", error));
     await Promise.all([...profiles.map(async (profile) => {
       const regionIds = new Set((profile.extraRegionIds || []).map(Number));
       try {
-        const response = await fetch(`${profile.sourceScenario}?v=${Date.now()}`, { cache: "no-store" });
+        const response = await fetch(`${profile.sourceScenario}?v=${CACHE_VERSION}`, { cache: "force-cache" });
         if (response.ok) {
           const scenario = await response.json();
           const source = scenario.countries?.find((country) => profile.sourceCountries?.includes(country.name));

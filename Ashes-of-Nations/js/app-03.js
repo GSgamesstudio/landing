@@ -539,7 +539,7 @@
     if (csvFocusManifestLoaded) return;
     if (csvFocusManifestLoad) return csvFocusManifestLoad;
 
-    csvFocusManifestLoad = fetch(`${FOCUS_CSV_DIR}/manifest.json?v=${Date.now()}`, { cache: "no-store" })
+    csvFocusManifestLoad = fetch(`${FOCUS_CSV_DIR}/manifest.json?v=${CACHE_VERSION}`, { cache: "force-cache" })
       .then(async (response) => {
         if (!response.ok) return;
         const manifest = await response.json();
@@ -832,7 +832,7 @@
     }
     if (csvFocusTreeLoads.has(key)) return csvFocusTreeLoads.get(key);
 
-    const load = fetch(`${focusCsvPath(countryName, scenarioYear)}?v=${Date.now()}`, { cache: "no-store" })
+    const load = fetch(`${focusCsvPath(countryName, scenarioYear)}?v=${CACHE_VERSION}`, { cache: "force-cache" })
       .then(async (response) => {
         if (!response.ok) {
           missingCsvFocusTrees.add(key);

@@ -1830,7 +1830,7 @@
     const sources = ["./data.csv", "./data.scv"];
     for (const source of sources) {
       try {
-        const response = await fetch(source, { cache: "no-store" });
+        const response = await fetch(`${source}?v=1.1.1.3`, { cache: "force-cache" });
         if (!response.ok) continue;
         const buffer = await response.arrayBuffer();
         applyCsvText(decodeCsvBuffer(buffer), source);
