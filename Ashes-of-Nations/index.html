@@ -4,12 +4,24 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Ashes of Nations</title>
-    <link rel="icon" type="image/png" href="assets/avatarka.png?v=20261204-120000">
-    <link rel="manifest" href="manifest.webmanifest?v=20261204-120000">
-    <link rel="stylesheet" href="styles.css?v=20261204-120000">
+    <link rel="icon" type="image/png" href="assets/avatarka.png?v=20261204-160641">
+    <link rel="manifest" href="manifest.webmanifest?v=20261204-160641">
+    <link rel="stylesheet" href="styles.css?v=20261204-160641">
   </head>
   <body>
     <main class="game-shell">
+      <div id="loadingScreen" class="loading-screen" hidden aria-live="polite" aria-label="Загрузка игры">
+        <div class="loading-screen__content">
+          <p class="loading-screen__eyebrow">Grand strategy</p>
+          <h1>Ashes <span>of Nations</span></h1>
+          <p class="loading-screen__motto">Мир на грани перемен</p>
+          <div class="loading-screen__steps" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <p id="loadingStatus" class="loading-screen__status">Готовим карту мира…</p>
+          <div class="loading-screen__progress" role="progressbar" aria-label="Загрузка игры" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="loadingProgress"></span></div>
+          <p id="loadingPercent" class="loading-screen__percent">0%</p>
+          <button id="loadingBackButton" class="loading-screen__back" type="button" hidden>Вернуться к выбору</button>
+        </div>
+      </div>
       <section id="mainScreen" class="screen main-screen active">
         <div class="backdrop"></div>
         <div class="menu">
@@ -23,9 +35,9 @@
             <button id="howToPlayButton" class="menu-button" type="button">Как играть · обучение</button>
             <button id="continueButton" class="menu-button" type="button" disabled>Продолжить</button>
             <button id="savesButton" class="menu-button" type="button">Сохранения</button>
-            <a class="menu-button" href="editor/index.html?v=20261204-120000">Редактор карт</a>
-            <a class="menu-button" href="scenario-editor/index.html?v=20261204-120000">Редактор сценариев</a>
-            <a class="menu-button" href="sources.html?v=20261204-120000">Источники и лицензии</a>
+            <a class="menu-button" href="editor/index.html?v=20261204-160641">Редактор карт</a>
+            <a class="menu-button" href="scenario-editor/index.html?v=20261204-160641">Редактор сценариев</a>
+            <a class="menu-button" href="sources.html?v=20261204-160641">Источники и лицензии</a>
             <button id="settingsButton" class="menu-button" type="button">Настройки</button>
           </div>
         </div>
@@ -258,15 +270,15 @@
         </div>
       </section>
     </main>
-    <script src="data/historical-events.js?v=20261204-120000"></script>
-    <script src="data/historical-events-1700-1865.js?v=20261204-120000"></script>
-    <script src="data/historical-events-1866-1923.js?v=20261204-120000"></script>
-    <script src="data/historical-events-1924-1945.js?v=20261204-120000"></script>
-    <script src="data/historical-events-campaigns.js?v=20261204-120000"></script>
-    <script src="data/historical-events-1946-2026.js?v=20261204-120000"></script>
-    <script src="data/historical-territory-effects.js?v=20261204-120000"></script>
-    <script src="data/historical-alternatives.js?v=20261204-120000"></script>
-    <script src="data/historical-territories.js?v=20261204-120000"></script>
-    <script src="app.js?v=20261204-120000"></script>
+    <script src="data/historical-events.js?v=20261204-160641"></script>
+    <script src="data/historical-events-1700-1865.js?v=20261204-160641"></script>
+    <script src="data/historical-events-1866-1923.js?v=20261204-160641"></script>
+    <script src="data/historical-events-1924-1945.js?v=20261204-160641"></script>
+    <script src="data/historical-events-campaigns.js?v=20261204-160641"></script>
+    <script src="data/historical-events-1946-2026.js?v=20261204-160641"></script>
+    <script src="data/historical-territory-effects.js?v=20261204-160641"></script>
+    <script src="data/historical-alternatives.js?v=20261204-160641"></script>
+    <script src="data/historical-territories.js?v=20261204-160641"></script>
+    <script src="app.js?v=20261204-160641"></script>
   </body>
 </html>

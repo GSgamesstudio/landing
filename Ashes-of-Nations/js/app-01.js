@@ -4,6 +4,12 @@
   const mainScreen = document.getElementById("mainScreen");
   const setupScreen = document.getElementById("setupScreen");
   const gameScreen = document.getElementById("gameScreen");
+  const loadingScreen = document.getElementById("loadingScreen");
+  const loadingStatus = document.getElementById("loadingStatus");
+  const loadingProgress = document.getElementById("loadingProgress");
+  const loadingPercent = document.getElementById("loadingPercent");
+  const loadingProgressBar = loadingScreen.querySelector('[role="progressbar"]');
+  const loadingBackButton = document.getElementById("loadingBackButton");
   const peaceScreen = document.getElementById("peaceScreen");
   const peaceContent = document.getElementById("peaceContent");
   const peace3dCanvas = document.getElementById("peace3dCanvas");
@@ -87,7 +93,7 @@
   const FOCUS_CSV_DIR = "focuses";
   const CATALOG_REFRESH_MS = 30000;
   // Change this number whenever bundled UI/assets change to invalidate browser caches.
-  const CACHE_VERSION = "20261204-120000";
+  const CACHE_VERSION = "20261204-160641";
   const NUCLEAR_CAPABLE_COUNTRIES = new Set(["Россия", "СССР", "США", "Китай", "Франция", "Великобритания", "Индия", "Пакистан", "КНДР", "Израиль"]);
 
   let peace3dRenderer = null;

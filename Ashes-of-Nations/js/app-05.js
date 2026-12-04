@@ -2299,13 +2299,14 @@
     };
   }
 
-  function enterGame(map, scenario, playerCountry, restoredState = null, protectedRussianRegionIds = null) {
+  async function enterGame(map, scenario, playerCountry, restoredState = null, protectedRussianRegionIds = null) {
+    setLoadingProgress(79, "Создаём игровую карту…");
     gameData = buildRuntimeGameData(map, scenario, protectedRussianRegionIds);
     strategyState = restoredState ? restoreStrategyState(restoredState) : createInitialStrategyState(scenario, playerCountry);
     normalizeStrategyState(strategyState, scenario);
     settingsGameMode.value = strategyState.gameMode;
     enforceSpecialRelations(strategyState, scenario);
-    activeTab = "focuses";
+    activeTab = null;
     mapMode = "political";
     selectedEventId = null;
     expandedFocusId = null;
@@ -2322,12 +2323,19 @@
     gameOverlayCanvas.height = map.height;
     armyTextLayer.setAttribute("viewBox", `0 0 ${map.width} ${map.height}`);
     armyTextLayer.replaceChildren();
+    const mapAssetLoads = [];
+    const loadMapAsset = (image, url) => new Promise((resolve) => {
+      image.addEventListener("load", resolve, { once: true });
+      image.addEventListener("error", resolve, { once: true });
+      image.src = url;
+      if (image.complete) resolve();
+    });
     soldierImage = new Image();
-    soldierImage.src = `assets/армия.png?v=${CACHE_VERSION}`;
+    mapAssetLoads.push(loadMapAsset(soldierImage, `assets/армия.png?v=${CACHE_VERSION}`));
     soldierImage.addEventListener("load", renderGameMap, { once: true });
     [["арта.png", "artilleryImage"], ["танки.png", "tankImage"], ["самолёты.png", "aircraftImage"], ["корабли.png", "shipImage"]].forEach(([fileName, property]) => {
       const image = new Image();
-      image.src = `assets/${fileName}?v=${CACHE_VERSION}`;
+      mapAssetLoads.push(loadMapAsset(image, `assets/${fileName}?v=${CACHE_VERSION}`));
       image.addEventListener("load", renderGameMap, { once: true });
       if (property === "artilleryImage") artilleryImage = image;
       if (property === "tankImage") tankImage = image;
@@ -2337,40 +2345,86 @@
     renderGameMap();
     setGameZoom(Math.min(1.5, 1100 / map.width, 720 / map.height));
     renderStrategyPanel();
+    strategyContent.scrollTop = 0;
     renderAdministrativeNotifications();
     updateSettingsPlayerOptions();
     stopRealtimeClock();
-    gameLoading.hidden = true;
     setWorldHidden(false);
+    setLoadingProgress(91, "Загружаем изображения и отрисовываем карту…");
+    await Promise.all(mapAssetLoads);
+    renderGameMap();
+    setLoadingProgress(98, "Завершаем подготовку мира…");
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    gameLoading.hidden = true;
+    setLoadingProgress(100, "Мир готов");
+    loadingScreen.hidden = true;
+  }
+
+  function setLoadingProgress(percent, status) {
+    const value = Math.max(0, Math.min(100, Math.round(percent)));
+    loadingStatus.textContent = status;
+    loadingProgress.style.width = `${value}%`;
+    loadingPercent.textContent = `${value}%`;
+    loadingProgressBar.setAttribute("aria-valuenow", String(value));
+  }
+
+  function beginLoading(status) {
+    loadingBackButton.hidden = true;
+    loadingScreen.hidden = false;
+    gameLoading.hidden = false;
+    gameLoading.textContent = status;
+    setLoadingProgress(3, status);
+  }
+
+  function preloadLoadingArtwork() {
+    return new Promise((resolve) => {
+      const artwork = new Image();
+      artwork.addEventListener("load", resolve, { once: true });
+      artwork.addEventListener("error", resolve, { once: true });
+      artwork.src = `assets/loading-atlas.png?v=${CACHE_VERSION}`;
+      if (artwork.complete) resolve();
+    });
+  }
+
+  function failLoading(error, context) {
+    const message = `${context}: ${error.message}`;
+    gameLoading.textContent = message;
+    loadingStatus.textContent = message;
+    loadingBackButton.hidden = false;
+    console.error(error);
   }
 
   async function startGame() {
     if (!selectedMap || !selectedScenario || !selectedCountry) return;
     void lockLandscapeOrientation();
     showScreen(gameScreen);
-    gameLoading.textContent = "Загрузка карты…";
-    gameLoading.hidden = false;
+    beginLoading("Подготавливаем кампанию…");
     setWorldHidden(true);
     gameCountryName.textContent = selectedCountry.name;
     gameScenarioName.textContent = `${selectedScenario.name} · ${selectedScenario.year || ""}`;
     try {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      setLoadingProgress(7, "Загружаем карту мира…");
+      await preloadLoadingArtwork();
       const stamp = CACHE_VERSION;
+      setLoadingProgress(12, "Загружаем карту и сценарий…");
       const [mapResponse, scenarioResponse] = await Promise.all([
         fetch(`${selectedMap.path}?v=${stamp}`, { cache: "force-cache" }),
         fetch(`${selectedScenario.path}?v=${stamp}`, { cache: "force-cache" }),
       ]);
       if (!mapResponse.ok || !scenarioResponse.ok) throw new Error("Не удалось загрузить файлы игры");
       const [map, scenario] = await Promise.all([mapResponse.json(), scenarioResponse.json()]);
+      setLoadingProgress(43, "Подготавливаем данные мира…");
       applyFrenchFlagOverrides(scenario);
       const playerCountry = scenario.countries.find((country) => Number(country.id) === Number(selectedCountry.id)) || scenario.countries[0];
-      gameLoading.textContent = "Загрузка национальных фокусов…";
+      setLoadingProgress(55, "Загружаем национальные фокусы…");
       await preloadScenarioFocusTrees(scenario);
+      setLoadingProgress(68, "Подготавливаем исторические данные…");
       await preloadHistoricalTerritoryProfiles();
-      enterGame(map, scenario, playerCountry);
+      await enterGame(map, scenario, playerCountry);
       if (!historicalViewerMode) saveGame("new-game");
     } catch (error) {
-      gameLoading.textContent = `Ошибка загрузки игры: ${error.message}`;
-      console.error(error);
+      failLoading(error, "Ошибка загрузки игры");
     }
   }
 
@@ -2406,10 +2460,13 @@
     }
     void lockLandscapeOrientation();
     showScreen(gameScreen);
-    gameLoading.textContent = "Загрузка сохранения…";
-    gameLoading.hidden = false;
+    beginLoading("Загружаем сохранение…");
     setWorldHidden(true);
     try {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      setLoadingProgress(7, "Подготавливаем сохранённую игру…");
+      await preloadLoadingArtwork();
+      setLoadingProgress(16, "Загружаем сохранённую карту…");
       const mapResponse = await fetch(`${save.mapPath}?v=${CACHE_VERSION}`, { cache: "force-cache" });
       if (!mapResponse.ok) throw new Error("Не удалось загрузить карту сохранения");
       const map = await mapResponse.json();
@@ -2424,15 +2481,15 @@
       selectedCountry = scenario.countries.find((country) => Number(country.id) === Number(save.selectedCountryId)) || scenario.countries[0];
       gameCountryName.textContent = selectedCountry?.name || "Страна";
       gameScenarioName.textContent = `${selectedScenario.name} · ${scenario.year || ""}`;
-      gameLoading.textContent = "Загрузка национальных фокусов…";
+      setLoadingProgress(55, "Загружаем национальные фокусы…");
       await preloadScenarioFocusTrees(scenario);
+      setLoadingProgress(68, "Подготавливаем исторические данные…");
       await preloadHistoricalTerritoryProfiles();
-      enterGame(map, scenario, selectedCountry, save.strategyState, save.protectedRussianRegionIds);
+      await enterGame(map, scenario, selectedCountry, save.strategyState, save.protectedRussianRegionIds);
       addLog(save.name ? `Загружен слот «${save.name}».` : "Партия загружена из автосохранения.");
       renderStrategyPanel();
     } catch (error) {
-      gameLoading.textContent = `Ошибка загрузки сохранения: ${error.message}`;
-      console.error(error);
+      failLoading(error, "Ошибка загрузки сохранения");
     }
   }
 
@@ -2869,6 +2926,10 @@
     ensureAudio();
     playSound("click");
     startGame();
+  });
+  loadingBackButton.addEventListener("click", () => {
+    loadingScreen.hidden = true;
+    showScreen(setupScreen);
   });
   settingsButton.addEventListener("click", () => {
     ensureAudio();
