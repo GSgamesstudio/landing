@@ -9,7 +9,7 @@ const games = [
         platforms: ["browser", "pc"],
         image: "../imgs/screens/tanks-wars.png",
         page: "game-tanks-wars.html",
-        play: "../tankswars/index.html",
+        play: "https://tankswars.gamestudio.su/",
         studios: [
             { title: "Games Studio", page: "studio-games-studio.html" }
         ],
@@ -67,7 +67,7 @@ const games = [
         platforms: ["browser", "pc"],
         image: "../imgs/screens/ashes-of-nations.png",
         page: "game-ashes-of-nations.html",
-        play: "../Ashes-of-Nations/index.html",
+        play: "https://ashesofnations.gamestudio.su/",
         studios: [
             { title: "Games Studio", page: "studio-games-studio.html" }
         ],
