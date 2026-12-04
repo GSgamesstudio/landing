@@ -4,7 +4,7 @@
   const files = { default: "kursor", pointer: "kursor", disabled: "kursor-disabled", text: "kursor-text" };
   const hotspots = { default: "12 12", pointer: "12 12", disabled: "12 12", text: "12 12" };
   Object.entries(files).forEach(([name, file]) => {
-    document.documentElement.style.setProperty(`--cursor-${name}`, `url("/img/asseti/${file}${suffix}.svg") ${hotspots[name]}, url("/img/asseti/cursor.png") 10 10, auto`);
+    document.documentElement.style.setProperty(`--cursor-${name}`, `url("./img/asseti/${file}${suffix}.svg") ${hotspots[name]}, url("./img/asseti/cursor.png") 10 10, auto`);
   });
 })();
 

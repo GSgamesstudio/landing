@@ -35,15 +35,15 @@
       --tank-bar-height: calc((100vw - var(--left-panel-width)) / 8 * 9 / 16);
       --nation-tab-count: 15;
       --nation-tab-width: calc(100vw / var(--nation-tab-count));
-      --cursor-default: url("/img/asseti/kursor.svg") 12 12, url("/img/asseti/cursor.png") 10 10, auto;
+      --cursor-default: url("../img/asseti/kursor.svg") 12 12, url("../img/asseti/cursor.png") 10 10, auto;
       --cursor-pointer: var(--cursor-default);
-      --cursor-disabled: url("/img/asseti/kursor-disabled.svg") 12 12, url("/img/asseti/cursor.png") 10 10, auto;
-      --cursor-not-allowed: url("/img/asseti/kursor-not-allowed.svg") 12 12, url("/img/asseti/cursor.png") 10 10, auto;
-      --cursor-text: url("/img/asseti/kursor-text.svg") 12 12, url("/img/asseti/cursor.png") 10 10, text;
-      --cursor-grab: url("/img/asseti/kursor-grab.svg") 12 12, url("/img/asseti/cursor.png") 10 10, grab;
-      --cursor-grabbing: url("/img/asseti/kursor-grabbing.svg") 12 12, url("/img/asseti/cursor.png") 10 10, grabbing;
-      --cursor-wait: url("/img/asseti/kursor-wait.svg") 12 12, url("/img/asseti/cursor.png") 10 10, wait;
-      --cursor-move: url("/img/asseti/kursor-move.svg") 12 12, url("/img/asseti/cursor.png") 10 10, move;
+      --cursor-disabled: url("../img/asseti/kursor-disabled.svg") 12 12, url("../img/asseti/cursor.png") 10 10, auto;
+      --cursor-not-allowed: url("../img/asseti/kursor-not-allowed.svg") 12 12, url("../img/asseti/cursor.png") 10 10, auto;
+      --cursor-text: url("../img/asseti/kursor-text.svg") 12 12, url("../img/asseti/cursor.png") 10 10, text;
+      --cursor-grab: url("../img/asseti/kursor-grab.svg") 12 12, url("../img/asseti/cursor.png") 10 10, grab;
+      --cursor-grabbing: url("../img/asseti/kursor-grabbing.svg") 12 12, url("../img/asseti/cursor.png") 10 10, grabbing;
+      --cursor-wait: url("../img/asseti/kursor-wait.svg") 12 12, url("../img/asseti/cursor.png") 10 10, wait;
+      --cursor-move: url("../img/asseti/kursor-move.svg") 12 12, url("../img/asseti/cursor.png") 10 10, move;
     }
 
     html,
